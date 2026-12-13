@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'">
+<meta name="theme-color" content="#0b6e5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Besser leben">
+<title>Besser leben</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#f5f4f0;--card:#fff;--text:#1f1f1d;--muted:#6b6a65;--line:rgba(0,0,0,.09);--teal:#0F6E56;--teal-bg:#E1F5EE;--teal-d:#085041;--coral:#D85A30;--coral-bg:#FAECE7;--coral-d:#712B13;--blue:#185FA5;--blue-bg:#E6F1FB;--blue-d:#0C447C;--red:#A32D2D;--radius:14px}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1f1f1e;--text:#eeede9;--muted:#a3a29c;--line:rgba(255,255,255,.1);--teal-bg:#0d3a30;--teal-d:#9FE1CB;--coral-bg:#43200f;--coral-d:#F5C4B3;--blue-bg:#0f2a44;--blue-d:#B5D4F4;--red:#F09595}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.app{max-width:520px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 16px}
+h1{font-size:22px;font-weight:600;margin:0}
+h2{font-size:15px;font-weight:600;margin:20px 0 8px}
+.sub{font-size:13px;color:var(--muted);margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+.icon-btn{background:var(--card);border:1px solid var(--line);border-radius:10px;height:40px;min-width:40px;padding:0 12px;font-size:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{border:none;border-radius:var(--radius);padding:16px;text-align:left;min-height:120px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .t-name{font-weight:600;font-size:17px}
+.tile .t-val{font-size:26px;font-weight:600;line-height:1.1}
+.tile .t-note{font-size:12px;opacity:.85}
+.tile.smoke{background:var(--coral-bg);color:var(--coral-d)}
+.tile.weight{background:var(--blue-bg);color:var(--blue-d)}
+.tile.soon{background:transparent;border:1.5px dashed var(--line);color:var(--muted);justify-content:center;align-items:center;text-align:center;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.big{width:100%;height:170px;border-radius:22px;border:2px solid var(--coral);background:var(--coral-bg);color:var(--coral-d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform .08s}
+.big:active{transform:scale(.97)}
+.big b{font-size:22px;font-weight:600}
+.big span{font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.stat small{display:block;font-size:12px;color:var(--muted)}
+.stat strong{font-size:21px;font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.row:first-child{border-top:none}
+.row .r-actions{display:flex;gap:6px}
+.mini{background:transparent;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:13px}
+.mini.del{color:var(--red)}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:13px;color:var(--muted);display:block}
+input,select,textarea{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:4px}
+textarea{min-height:64px;resize:vertical}
+.primary{width:100%;border:none;border-radius:12px;padding:13px;font-weight:600;color:#fff;margin-top:12px}
+.primary.teal{background:var(--teal)}.primary.blue{background:var(--blue)}.primary.coral{background:var(--coral)}
+.secondary{width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
+.err{color:var(--red);font-size:13px;min-height:18px;margin-top:4px}
+.chart svg{display:block;width:100%;height:auto}
+.chart text{font-size:10px;fill:var(--muted)}
+.seg{display:flex;gap:6px;margin:8px 0}
+.seg button{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px;font-size:13px}
+.seg button.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:14px;display:none;align-items:center;gap:12px;z-index:20;max-width:92vw}
+.toast button{background:transparent;border:none;color:var(--bg);font-weight:600;text-decoration:underline}
+dialog{border:none;border-radius:16px;padding:18px;width:min(92vw,420px);background:var(--card);color:var(--text)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.hint{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
+.day-h{font-size:13px;color:var(--muted);margin:14px 0 2px}
+.hidden{display:none!important}
+.delta-up{color:var(--red)}.delta-down{color:var(--teal)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<section id="v-home">
+  <header>
+    <div style="display:flex;align-items:center;gap:12px"><img src="icon-192.png" alt="" width="44" height="44" style="border-radius:11px"><div><h1>Besser leben</h1><p class="sub" id="today-label"></p></div></div>
+    <button class="icon-btn" data-go="settings" aria-label="Einstellungen und Datensicherung">⚙︎</button>
+  </header>
+  <div class="tiles">
+    <button class="tile smoke" data-go="smoke">
+      <span class="t-name">Rauchen</span>
+      <span><span class="t-val" id="tile-smoke-val">0</span><br><span class="t-note" id="tile-smoke-note">heute</span></span>
+    </button>
+    <button class="tile weight" data-go="weight">
+      <span class="t-name">Gewicht</span>
+      <span><span class="t-val" id="tile-weight-val">–</span><br><span class="t-note" id="tile-weight-note">noch kein Eintrag</span></span>
+    </button>
+    <div class="tile soon">Weitere Kacheln folgen</div>
+  </div>
+  <p class="hint">Alle Daten bleiben nur auf diesem Gerät in diesem Browser. Die App sendet nichts ins Internet. Mach ab und zu unter ⚙︎ eine Datensicherung.</p>
+</section>
+
+<section id="v-smoke" class="hidden">
+  <header>
+    <button class="icon-btn" data-go="home">‹ Zurück</button>
+    <h1>Rauchen</h1>
+    <span style="width:72px"></span>
+  </header>
+  <button class="big" id="smoke-btn"><b>Ich rauche jetzt eine</b><span>Antippen zum Erfassen</span></button>
+  <div class="stats">
+    <div class="stat"><small>Heute</small><strong id="s-today">0</strong></div>
+    <div class="stat"><small>Seit letzter</small><strong id="s-since">–</strong></div>
+    <div class="stat"><small>Ø 7 Tage</small><strong id="s-avg">–</strong></div>
+  </div>
+  <h2>Letzte 14 Tage</h2>
+  <div class="card chart" id="smoke-chart"></div>
+  <h2>Einträge</h2>
+  <div class="card" id="smoke-list"></div>
+  <button class="secondary" id="smoke-add">Zigarette nachtragen</button>
+</section>
+
+<section id="v-weight" class="hidden">
+  <header>
+    <button class="icon-btn" data-go="home">‹ Zurück</button>
+    <h1>Gewicht</h1>
+    <span style="width:72px"></span>
+  </header>
+  <div class="card">
+    <div class="form">
+      <div><label for="w-kg">Gewicht (kg)</label><input id="w-kg" type="text" inputmode="decimal" autocomplete="off" placeholder="82,4"></div>
+      <div><label for="w-date">Datum</label><input id="w-date" type="date"></div>
+    </div>
+    <div class="err" id="w-err"></div>
+    <button class="primary blue" id="w-save">Gewicht speichern</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><small>Aktuell</small><strong id="w-cur">–</strong></div>
+    <div class="stat"><small>Zur Vormessung</small><strong id="w-prev">–</strong></div>
+    <div class="stat"><small id="w-third-l">Seit Beginn</small><strong id="w-third">–</strong></div>
+  </div>
+  <h2>Verlauf</h2>
+  <div class="seg" id="w-range">
+    <button data-r="30" class="on">30 Tage</button><button data-r="90">90 Tage</button><button data-r="365">1 Jahr</button><button data-r="0">Alles</button>
+  </div>
+  <div class="card chart" id="weight-chart"></div>
+  <h2>Einträge</h2>
+  <div class="card" id="weight-list"></div>
+</section>
+
+<section id="v-settings" class="hidden">
+  <header>
+    <button class="icon-btn" data-go="home">‹ Zurück</button>
+    <h1>Einstellungen</h1>
+    <span style="width:72px"></span>
+  </header>
+  <div class="card">
+    <label for="set-goal">Zielgewicht in kg (optional)</label>
+    <input id="set-goal" type="text" inputmode="decimal" autocomplete="off" placeholder="75">
+    <div class="err" id="set-err"></div>
+    <button class="primary teal" id="set-save">Speichern</button>
+  </div>
+  <h2>Datensicherung</h2>
+  <div class="card">
+    <p class="sub">Die Sicherung ist eine Datei, die du selbst speicherst. Damit kannst du die Daten auf ein neues Handy oder in einen anderen Browser übertragen.</p>
+    <button class="secondary" id="exp-json">Sicherung herunterladen</button>
+    <button class="secondary" id="imp-json">Sicherung wiederherstellen</button>
+    <input type="file" id="imp-file" accept=".json,application/json" class="hidden">
+    <div class="err" id="imp-err"></div>
+  </div>
+  <h2>Export für Excel</h2>
+  <div class="card">
+    <button class="secondary" id="exp-smoke">Rauchen als CSV</button>
+    <button class="secondary" id="exp-weight">Gewicht als CSV</button>
+  </div>
+  <p class="hint" id="storage-hint"></p>
+</section>
+
+</div>
+
+<div class="toast" id="toast"><span id="toast-text"></span><button id="toast-undo">Rückgängig</button></div>
+
+<dialog id="dlg">
+  <h2 id="dlg-title" style="margin-top:0">Eintrag bearbeiten</h2>
+  <div id="dlg-body"></div>
+  <div class="err" id="dlg-err"></div>
+  <button class="primary teal" id="dlg-ok">Speichern</button>
+  <button class="secondary" id="dlg-cancel">Abbrechen</button>
+</dialog>
+
+<script>
+(function(){
+'use strict';
+var KEY='besserLeben.v1';
+var mem=null, persistent=true;
+function load(){
+  var d=null;
+  try{ var raw=localStorage.getItem(KEY); if(raw) d=JSON.parse(raw); }catch(e){ persistent=false; }
+  if(!d||typeof d!=='object') d={};
+  d.version=1;
+  if(!Array.isArray(d.smoke)) d.smoke=[];
+  if(!Array.isArray(d.weight)) d.weight=[];
+  if(!d.settings||typeof d.settings!=='object') d.settings={};
+  return d;
+}
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(mem)); }catch(e){ persistent=false; } }
+mem=load();
+
+var $=function(id){return document.getElementById(id);};
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function pad(n){return String(n).padStart(2,'0');}
+function dayKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function hm(d){return pad(d.getHours())+':'+pad(d.getMinutes());}
+var nf1=new Intl.NumberFormat('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
+var dfLong=new Intl.DateTimeFormat('de-DE',{weekday:'long',day:'numeric',month:'long'});
+var dfDay=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+function parseDay(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+function localInput(d){return dayKey(d)+'T'+hm(d);}
+
+var current='home';
+function go(v){
+  ['home','smoke','weight','settings'].forEach(function(k){$('v-'+k).classList.toggle('hidden',k!==v);});
+  current=v; render(); window.scrollTo(0,0);
+}
+document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){go(b.getAttribute('data-go'));});});
+
+var toastTimer=null, undoFn=null;
+function toast(text,undo){
+  $('toast-text').textContent=text; undoFn=undo||null;
+  $('toast-undo').classList.toggle('hidden',!undo);
+  $('toast').style.display='flex';
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){$('toast').style.display='none';undoFn=null;},5000);
+}
+$('toast-undo').addEventListener('click',function(){ if(undoFn){undoFn();undoFn=null;} $('toast').style.display='none'; });
+
+$('smoke-btn').addEventListener('click',function(){
+  var e={id:uid(),t:new Date().toISOString()};
+  mem.smoke.push(e); save(); render();
+  if(navigator.vibrate) try{navigator.vibrate(30);}catch(x){}
+  toast('Erfasst um '+hm(new Date(e.t))+' Uhr',function(){mem.smoke=mem.smoke.filter(function(s){return s.id!==e.id;});save();render();});
+});
+
+function smokeSorted(){return mem.smoke.slice().sort(function(a,b){return b.t<a.t?-1:1;});}
+function countsByDay(){var m={};mem.smoke.forEach(function(s){var k=dayKey(new Date(s.t));m[k]=(m[k]||0)+1;});return m;}
+function since(){
+  var s=smokeSorted(); if(!s.length) return '–';
+  var mins=Math.floor((Date.now()-new Date(s[0].t).getTime())/60000);
+  if(mins<0) mins=0;
+  if(mins>=60*48) return Math.floor(mins/1440)+' T';
+  return Math.floor(mins/60)+':'+pad(mins%60);
+}
+function avg7(c){
+  if(!mem.smoke.length) return '–';
+  var first=new Date(smokeSorted().slice(-1)[0].t); var start=new Date(); start.setHours(0,0,0,0);
+  var days=0,sum=0;
+  for(var i=1;i<=7;i++){var d=new Date(start);d.setDate(d.getDate()-i); if(d<new Date(first.getFullYear(),first.getMonth(),first.getDate())) break; days++; sum+=c[dayKey(d)]||0;}
+  if(!days) return '–';
+  return nf1.format(sum/days);
+}
+
+function svgEl(tag,attrs,text){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
+
+function renderSmokeChart(c){
+  var box=$('smoke-chart'); box.innerHTML='';
+  var W=320,H=140,pl=22,pb=20,pt=8; var days=[];
+  var t=new Date();t.setHours(0,0,0,0);
+  for(var i=13;i>=0;i--){var d=new Date(t);d.setDate(d.getDate()-i);days.push({d:d,n:c[dayKey(d)]||0});}
+  var max=Math.max(4,Math.max.apply(null,days.map(function(x){return x.n;})));
+  var svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Zigaretten pro Tag, letzte 14 Tage'});
+  var cw=(W-pl)/14;
+  [0,Math.round(max/2),max].forEach(function(v){var y=H-pb-(v/max)*(H-pb-pt);svg.appendChild(svgEl('line',{x1:pl,x2:W,y1:y,y2:y,stroke:'currentColor','stroke-opacity':'0.1'}));svg.appendChild(svgEl('text',{x:pl-4,y:y+3,'text-anchor':'end'},String(v)));});
+  days.forEach(function(x,i){
+    var h=(x.n/max)*(H-pb-pt); var xx=pl+i*cw+cw*0.18;
+    if(x.n>0) svg.appendChild(svgEl('rect',{x:xx,y:H-pb-h,width:cw*0.64,height:h,rx:3,fill:'#D85A30'}));
+    if(x.n>0) svg.appendChild(svgEl('text',{x:xx+cw*0.32,y:H-pb-h-3,'text-anchor':'middle'},String(x.n)));
+    if(i%2===1||i===13) svg.appendChild(svgEl('text',{x:xx+cw*0.32,y:H-6,'text-anchor':'middle'},x.d.getDate()+'.'));
+  });
+  box.appendChild(svg);
+}
+
+function renderSmokeList(){
+  var box=$('smoke-list'); box.innerHTML='';
+  var s=smokeSorted();
+  if(!s.length){var p=document.createElement('div');p.className='empty';p.textContent='Noch keine Einträge.';box.appendChild(p);return;}
+  var showAll=box.getAttribute('data-all')==='1'; var limit=showAll?s.length:30; var lastDay='';
+  s.slice(0,limit).forEach(function(e){
+    var d=new Date(e.t); var k=dayKey(d);
+    if(k!==lastDay){lastDay=k;var h=document.createElement('div');h.className='day-h';h.textContent=k===dayKey(new Date())?'Heute':dfDay.format(d);box.appendChild(h);}
+    var r=document.createElement('div');r.className='row';
+    var l=document.createElement('span');l.textContent=hm(d)+' Uhr'+(e.note?' · '+e.note:'');
+    var a=document.createElement('span');a.className='r-actions';
+    var b1=document.createElement('button');b1.className='mini';b1.textContent='Ändern';b1.addEventListener('click',function(){editSmoke(e);});
+    var b2=document.createElement('button');b2.className='mini del';b2.textContent='Löschen';b2.addEventListener('click',function(){
+      var backup=e; mem.smoke=mem.smoke.filter(function(x){return x.id!==e.id;});save();render();
+      toast('Eintrag gelöscht',function(){mem.smoke.push(backup);save();render();});
+    });
+    a.appendChild(b1);a.appendChild(b2);r.appendChild(l);r.appendChild(a);box.appendChild(r);
+  });
+  if(s.length>limit){var m=document.createElement('button');m.className='secondary';m.textContent='Alle '+s.length+' Einträge anzeigen';m.addEventListener('click',function(){box.setAttribute('data-all','1');renderSmokeList();});box.appendChild(m);}
+}
+
+function openDialog(title,build,onOk){
+  $('dlg-title').textContent=title; $('dlg-body').innerHTML=''; $('dlg-err').textContent='';
+  build($('dlg-body'));
+  $('dlg-ok').onclick=function(){var err=onOk();if(err){$('dlg-err').textContent=err;return;}$('dlg').close();render();};
+  $('dlg-cancel').onclick=function(){$('dlg').close();};
+  $('dlg').showModal();
+}
+function field(parent,labelText,input){var w=document.createElement('div');w.style.marginBottom='10px';var l=document.createElement('label');l.textContent=labelText;l.appendChild(input);w.appendChild(l);parent.appendChild(w);input.addEventListener('input',function(){$('dlg-err').textContent='';});return input;}
+function inp(type,val){var i=document.createElement('input');i.type=type;if(val!=null)i.value=val;return i;}
+
+function editSmoke(e){
+  var dt,note;
+  openDialog(e?'Zigarette bearbeiten':'Zigarette nachtragen',function(b){
+    dt=field(b,'Datum und Uhrzeit',inp('datetime-local',localInput(e?new Date(e.t):new Date())));
+    note=field(b,'Notiz (optional)',inp('text',e&&e.note?e.note:''));note.placeholder='Kaffee, Pause, Stress …';note.maxLength=80;
+  },function(){
+    if(!dt.value) return 'Gib Datum und Uhrzeit ein.';
+    var d=new Date(dt.value); if(isNaN(d)) return 'Das Datum ist ungültig.';
+    if(d.getTime()>Date.now()+60000) return 'Der Zeitpunkt liegt in der Zukunft.';
+    var n=note.value.trim();
+    if(e){e.t=d.toISOString(); if(n)e.note=n; else delete e.note;} else {var ne={id:uid(),t:d.toISOString()}; if(n)ne.note=n; mem.smoke.push(ne);}
+    save(); return null;
+  });
+}
+$('smoke-add').addEventListener('click',function(){editSmoke(null);});
+
+/* Gewicht */
+function weightSorted(){return mem.weight.slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0;});}
+function parseKg(v){ if(v===''||v==null) return NaN; var t=String(v).trim().replace(',','.'); if(!/^\d+(\.\d+)?$/.test(t)) return NaN; return Math.round(parseFloat(t)*10)/10; }
+$('w-date').value=dayKey(new Date());
+['w-kg','w-date'].forEach(function(id){$(id).addEventListener('input',function(){$('w-err').textContent='';});});
+$('w-save').addEventListener('click',function(){
+  var kg=parseKg($('w-kg').value), d=$('w-date').value;
+  if(isNaN(kg)){ $('w-err').textContent='Gib dein Gewicht ein.'; return; }
+  if(kg<20||kg>400){ $('w-err').textContent='Gib ein Gewicht zwischen 20 und 400 kg ein.'; return; }
+  if(!d){ $('w-err').textContent='Wähl ein Datum.'; return; }
+  if(d>dayKey(new Date())){ $('w-err').textContent='Das Datum liegt in der Zukunft.'; return; }
+  var ex=mem.weight.filter(function(w){return w.d===d;})[0];
+  if(ex){ var old=ex.kg; ex.kg=kg; save(); render(); toast('Eintrag vom '+dfDay.format(parseDay(d))+' aktualisiert',function(){ex.kg=old;save();render();}); }
+  else { var ne={id:uid(),d:d,kg:kg}; mem.weight.push(ne); save(); render(); toast(nf1.format(kg)+' kg gespeichert',function(){mem.weight=mem.weight.filter(function(w){return w.id!==ne.id;});save();render();}); }
+  $('w-kg').value=''; $('w-date').value=dayKey(new Date());
+});
+
+var wRange=30;
+document.querySelectorAll('#w-range button').forEach(function(b){b.addEventListener('click',function(){wRange=+b.getAttribute('data-r');document.querySelectorAll('#w-range button').forEach(function(x){x.classList.toggle('on',x===b);});renderWeightChart();});});
+
+function fmtDelta(v){ if(v===0) return '±0,0'; return (v>0?'+':'−')+nf1.format(Math.abs(v)); }
+function setDelta(el,v){ el.textContent=fmtDelta(v); el.className=v>0?'delta-up':v<0?'delta-down':''; }
+
+function renderWeightStats(){
+  var w=weightSorted();
+  if(!w.length){$('w-cur').textContent='–';$('w-prev').textContent='–';$('w-prev').className='';$('w-third').textContent='–';$('w-third').className='';return;}
+  $('w-cur').textContent=nf1.format(w[0].kg);
+  if(w.length>1) setDelta($('w-prev'),Math.round((w[0].kg-w[1].kg)*10)/10); else {$('w-prev').textContent='–';$('w-prev').className='';}
+  var goal=mem.settings.goalKg;
+  if(goal){ $('w-third-l').textContent='Bis zum Ziel'; var r=Math.round((w[0].kg-goal)*10)/10; $('w-third').className=''; $('w-third').textContent=r<=0?'erreicht':nf1.format(r); }
+  else { $('w-third-l').textContent='Seit Beginn'; if(w.length>1) setDelta($('w-third'),Math.round((w[0].kg-w[w.length-1].kg)*10)/10); else {$('w-third').textContent='–';$('w-third').className='';} }
+}
+
+function renderWeightChart(){
+  var box=$('weight-chart'); box.innerHTML='';
+  var w=weightSorted().slice().reverse();
+  if(wRange){var c=new Date();c.setHours(0,0,0,0);c.setDate(c.getDate()-wRange);var ck=dayKey(c);w=w.filter(function(x){return x.d>=ck;});}
+  if(w.length<2){var p=document.createElement('div');p.className='empty';p.textContent='Für den Verlauf brauchst du mindestens zwei Einträge in diesem Zeitraum.';box.appendChild(p);return;}
+  var W=320,H=170,pl=34,pr=8,pt=10,pb=22;
+  var vals=w.map(function(x){return x.kg;}); var goal=mem.settings.goalKg; if(goal) vals.push(goal);
+  var mn=Math.floor(Math.min.apply(null,vals)-1), mx=Math.ceil(Math.max.apply(null,vals)+1);
+  var t0=parseDay(w[0].d).getTime(), t1=parseDay(w[w.length-1].d).getTime(); if(t1===t0)t1=t0+86400000;
+  function X(d){return pl+(parseDay(d).getTime()-t0)/(t1-t0)*(W-pl-pr);}
+  function Y(v){return pt+(mx-v)/(mx-mn)*(H-pt-pb);}
+  var svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Gewichtsverlauf'});
+  [mn,Math.round((mn+mx)/2),mx].forEach(function(v){svg.appendChild(svgEl('line',{x1:pl,x2:W-pr,y1:Y(v),y2:Y(v),stroke:'currentColor','stroke-opacity':'0.1'}));svg.appendChild(svgEl('text',{x:pl-4,y:Y(v)+3,'text-anchor':'end'},String(v)));});
+  if(goal){svg.appendChild(svgEl('line',{x1:pl,x2:W-pr,y1:Y(goal),y2:Y(goal),stroke:'#0F6E56','stroke-dasharray':'4 4'}));svg.appendChild(svgEl('text',{x:W-pr,y:Y(goal)-4,'text-anchor':'end'},'Ziel '+nf1.format(goal)));}
+  var dpath=w.map(function(x,i){return (i?'L':'M')+X(x.d).toFixed(1)+' '+Y(x.kg).toFixed(1);}).join(' ');
+  svg.appendChild(svgEl('path',{d:dpath,fill:'none',stroke:'#378ADD','stroke-width':2,'stroke-linejoin':'round'}));
+  w.forEach(function(x){svg.appendChild(svgEl('circle',{cx:X(x.d),cy:Y(x.kg),r:w.length>40?1.5:3,fill:'#378ADD'}));});
+  var fmt=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'});
+  svg.appendChild(svgEl('text',{x:pl,y:H-6,'text-anchor':'start'},fmt.format(parseDay(w[0].d))));
+  svg.appendChild(svgEl('text',{x:W-pr,y:H-6,'text-anchor':'end'},fmt.format(parseDay(w[w.length-1].d))));
+  box.appendChild(svg);
+}
+
+function renderWeightList(){
+  var box=$('weight-list'); box.innerHTML='';
+  var w=weightSorted();
+  if(!w.length){var p=document.createElement('div');p.className='empty';p.textContent='Noch keine Einträge.';box.appendChild(p);return;}
+  w.forEach(function(e,i){
+    var r=document.createElement('div');r.className='row';
+    var l=document.createElement('span');l.textContent=dfDay.format(parseDay(e.d))+': '+nf1.format(e.kg)+' kg';
+    if(w[i+1]){var dd=Math.round((e.kg-w[i+1].kg)*10)/10;var s=document.createElement('small');s.style.marginLeft='6px';setDelta(s,dd);l.appendChild(s);}
+    var a=document.createElement('span');a.className='r-actions';
+    var b1=document.createElement('button');b1.className='mini';b1.textContent='Ändern';b1.addEventListener('click',function(){editWeight(e);});
+    var b2=document.createElement('button');b2.className='mini del';b2.textContent='Löschen';b2.addEventListener('click',function(){
+      var backup=e; mem.weight=mem.weight.filter(function(x){return x.id!==e.id;});save();render();
+      toast('Eintrag gelöscht',function(){mem.weight.push(backup);save();render();});
+    });
+    a.appendChild(b1);a.appendChild(b2);r.appendChild(l);r.appendChild(a);box.appendChild(r);
+  });
+}
+function editWeight(e){
+  var kgI,dI;
+  openDialog('Gewicht bearbeiten',function(b){
+    kgI=field(b,'Gewicht (kg)',inp('text',nf1.format(e.kg)));kgI.inputMode='decimal';
+    dI=field(b,'Datum',inp('date',e.d));
+  },function(){
+    var kg=parseKg(kgI.value); if(isNaN(kg)) return 'Gib ein Gewicht ein.';
+    if(kg<20||kg>400) return 'Gib ein Gewicht zwischen 20 und 400 kg ein.';
+    if(!dI.value) return 'Wähl ein Datum.';
+    if(dI.value>dayKey(new Date())) return 'Das Datum liegt in der Zukunft.';
+    if(mem.weight.some(function(x){return x.id!==e.id&&x.d===dI.value;})) return 'Für diesen Tag gibt es schon einen Eintrag.';
+    e.kg=kg; e.d=dI.value; save(); return null;
+  });
+}
+
+/* Einstellungen und Sicherung */
+$('set-goal').addEventListener('input',function(){$('set-err').textContent='';});
+$('set-save').addEventListener('click',function(){
+  var v=$('set-goal').value.trim();
+  if(v===''){ delete mem.settings.goalKg; save(); toast('Zielgewicht entfernt'); return; }
+  var kg=parseKg(v); if(isNaN(kg)||kg<20||kg>400){ $('set-err').textContent='Gib ein Gewicht zwischen 20 und 400 kg ein.'; return; }
+  mem.settings.goalKg=kg; save(); toast('Zielgewicht gespeichert');
+});
+function download(name,content,type){
+  var blob=new Blob([content],{type:type}); var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);
+}
+function stamp(){return dayKey(new Date());}
+$('exp-json').addEventListener('click',function(){ download('Besser leben Sicherung '+stamp()+'.json',JSON.stringify(mem,null,1),'application/json'); });
+$('exp-smoke').addEventListener('click',function(){
+  var lines=['Datum;Uhrzeit;Notiz'];
+  smokeSorted().reverse().forEach(function(s){var d=new Date(s.t);lines.push(dayKey(d).split('-').reverse().join('.')+';'+hm(d)+';"'+(s.note||'').replace(/"/g,'""')+'"');});
+  download('Besser leben Rauchen '+stamp()+'.csv','﻿'+lines.join('\r\n'),'text/csv');
+});
+$('exp-weight').addEventListener('click',function(){
+  var lines=['Datum;Gewicht (kg)'];
+  weightSorted().reverse().forEach(function(w){lines.push(w.d.split('-').reverse().join('.')+';'+nf1.format(w.kg));});
+  download('Besser leben Gewicht '+stamp()+'.csv','﻿'+lines.join('\r\n'),'text/csv');
+});
+$('imp-json').addEventListener('click',function(){$('imp-err').textContent='';$('imp-file').click();});
+$('imp-file').addEventListener('change',function(){
+  var f=this.files&&this.files[0]; this.value=''; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var d=JSON.parse(r.result);
+      if(!d||!Array.isArray(d.smoke)||!Array.isArray(d.weight)) throw new Error('format');
+      var smoke=d.smoke.filter(function(s){return s&&typeof s.t==='string'&&!isNaN(new Date(s.t));}).map(function(s){var o={id:String(s.id||uid()),t:s.t};if(typeof s.note==='string')o.note=s.note.slice(0,80);return o;});
+      var weight=d.weight.filter(function(w){return w&&/^\d{4}-\d{2}-\d{2}$/.test(w.d)&&typeof w.kg==='number';}).map(function(w){return {id:String(w.id||uid()),d:w.d,kg:Math.round(w.kg*10)/10};});
+      if(!confirmReplace(smoke.length,weight.length)) return;
+      mem={version:1,smoke:smoke,weight:weight,settings:(d.settings&&typeof d.settings.goalKg==='number')?{goalKg:d.settings.goalKg}:{}};
+      save(); render(); toast('Sicherung wiederhergestellt');
+    }catch(e){ $('imp-err').textContent='Die Datei ist keine gültige Sicherung von „Besser leben“.'; }
+  };
+  r.readAsText(f);
+});
+function confirmReplace(s,w){ return window.confirm('Die Sicherung enthält '+s+' Zigaretten und '+w+' Gewichtseinträge. Die aktuellen Daten auf diesem Gerät werden dadurch ersetzt. Fortfahren?'); }
+
+function render(){
+  var now=new Date(); $('today-label').textContent=dfLong.format(now);
+  var c=countsByDay(); var today=c[dayKey(now)]||0;
+  $('tile-smoke-val').textContent=String(today);
+  $('tile-smoke-note').textContent=today===1?'Zigarette heute':'Zigaretten heute';
+  var w=weightSorted();
+  $('tile-weight-val').textContent=w.length?nf1.format(w[0].kg)+' kg':'–';
+  $('tile-weight-note').textContent=w.length?'zuletzt '+new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'}).format(parseDay(w[0].d)):'noch kein Eintrag';
+  if(current==='smoke'){ $('s-today').textContent=String(today); $('s-since').textContent=since(); $('s-avg').textContent=avg7(c); renderSmokeChart(c); renderSmokeList(); }
+  if(current==='weight'){ renderWeightStats(); renderWeightChart(); renderWeightList(); }
+  if(current==='settings'){
+    $('set-goal').value=mem.settings.goalKg!=null?String(mem.settings.goalKg):'';
+    $('storage-hint').textContent=persistent?'Gespeichert: '+mem.smoke.length+' Zigaretten, '+mem.weight.length+' Gewichtseinträge. Daten liegen nur in diesem Browser auf diesem Gerät.':'Achtung: Dieser Browser erlaubt hier kein dauerhaftes Speichern. Einträge gehen beim Schließen verloren.';
+  }
+}
+setInterval(function(){ if(current==='smoke'||current==='home') render(); },30000);
+if(!persistent) toast('Achtung: Dauerhaftes Speichern ist hier nicht möglich.');
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){});}
+if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){});}
+})();
+</script>
+</body>
+</html>
