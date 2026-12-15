@@ -1,8 +1,17 @@
 {
   "name": "besser-leben",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "REMINDER", "class_name": "Reminder" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Reminder"] }],
+  "triggers": { "crons": ["0 7 * * SUN", "0 8 * * SUN"] },
+  "vars": { "APP_URL": "https://besser-leben.d-smulski.workers.dev" }
 }

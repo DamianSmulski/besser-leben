@@ -161,6 +161,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="stat"><small>Zur Vormessung</small><strong id="w-prev">–</strong></div>
     <div class="stat"><small id="w-third-l">Seit Beginn</small><strong id="w-third">–</strong></div>
   </div>
+  <h2>Erinnerung</h2>
+  <div class="card">
+    <p class="sub" id="rem-status">Sonntags um 9 Uhr eine Benachrichtigung zum Wiegen.</p>
+    <button class="primary blue" id="rem-toggle">Erinnerung einschalten</button>
+    <button class="secondary hidden" id="rem-test">Test-Benachrichtigung senden</button>
+    <div class="err" id="rem-err"></div>
+  </div>
   <h2>Verlauf</h2>
   <div class="seg" id="w-range">
     <button data-r="30" class="on">30 Tage</button><button data-r="90">90 Tage</button><button data-r="365">1 Jahr</button><button data-r="0">Alles</button>
@@ -528,6 +535,49 @@ $('imp-file').addEventListener('change',function(){
 });
 function confirmReplace(s,w,wa){ return window.confirm('Die Sicherung enthält '+s+' Zigaretten, '+(wa||0)+' Gläser Wasser und '+w+' Gewichtseinträge. Die aktuellen Daten auf diesem Gerät werden dadurch ersetzt. Fortfahren?'); }
 
+
+/* Sonntags-Erinnerung (Web Push ohne Inhalt) */
+function pushSupported(){return location.protocol==='https:'&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
+function u8(b64){var p='='.repeat((4-b64.length%4)%4);var r=atob((b64+p).replace(/-/g,'+').replace(/_/g,'/'));var a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+function remErr(t){$('rem-err').textContent=t||'';}
+function api(path,body){return fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j;});});}
+function currentSub(){if(!pushSupported())return Promise.resolve(null);return navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();});}
+function remRender(){
+  if(!pushSupported()){$('rem-status').textContent='Benachrichtigungen gehen nur in der installierten App bzw. über https.';$('rem-toggle').classList.add('hidden');$('rem-test').classList.add('hidden');return;}
+  if(Notification.permission==='denied'){$('rem-status').textContent='Benachrichtigungen sind für diese App blockiert. Erlaube sie in den Android-Einstellungen unter Apps → Besser leben → Benachrichtigungen.';}
+  currentSub().then(function(sub){
+    var on=!!sub&&mem.settings.weighReminder===true;
+    if(Notification.permission!=='denied') $('rem-status').textContent=on?'Eingeschaltet: Jeden Sonntag um 9 Uhr kommt eine Benachrichtigung.':'Sonntags um 9 Uhr eine Benachrichtigung zum Wiegen.';
+    $('rem-toggle').textContent=on?'Erinnerung ausschalten':'Erinnerung einschalten';
+    $('rem-toggle').classList.remove('hidden');
+    $('rem-test').classList.toggle('hidden',!on);
+  }).catch(function(){});
+}
+$('rem-toggle').addEventListener('click',function(){
+  remErr(); var btn=this; btn.disabled=true;
+  currentSub().then(function(sub){
+    if(sub&&mem.settings.weighReminder===true){
+      return api('/api/unsubscribe',{endpoint:sub.endpoint}).catch(function(){}).then(function(){return sub.unsubscribe();}).then(function(){mem.settings.weighReminder=false;save();toast('Erinnerung ausgeschaltet');});
+    }
+    return Notification.requestPermission().then(function(p){
+      if(p!=='granted') throw new Error('perm');
+      return fetch('/api/vapid').then(function(r){return r.json();}).then(function(j){
+        return navigator.serviceWorker.ready.then(function(reg){
+          return (sub?Promise.resolve(sub):reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(j.key)}));
+        });
+      }).then(function(s){return api('/api/subscribe',{endpoint:s.endpoint});}).then(function(){mem.settings.weighReminder=true;save();toast('Erinnerung eingeschaltet');});
+    });
+  }).catch(function(e){
+    remErr(e&&e.message==='perm'?'Ohne Erlaubnis für Benachrichtigungen geht es nicht. Tipp noch einmal und wähl „Zulassen“.':'Das hat nicht geklappt. Prüf die Internetverbindung und versuch es noch einmal.');
+  }).then(function(){btn.disabled=false;remRender();});
+});
+$('rem-test').addEventListener('click',function(){
+  remErr();
+  currentSub().then(function(sub){if(!sub)throw new Error('x');return api('/api/test',{endpoint:sub.endpoint});})
+  .then(function(j){ if(j.status>=200&&j.status<300) toast('Test gesendet – die Benachrichtigung kommt gleich.'); else remErr('Der Benachrichtigungsdienst hat abgelehnt (Code '+j.status+'). Schalte die Erinnerung aus und wieder ein.'); })
+  .catch(function(){remErr('Test fehlgeschlagen. Schalte die Erinnerung aus und wieder ein.');});
+});
+
 function weighDue(now){
   var sun=new Date(now); sun.setHours(9,0,0,0); sun.setDate(sun.getDate()-sun.getDay());
   if(now<sun) sun.setDate(sun.getDate()-7);
@@ -558,7 +608,7 @@ function render(){
     $('water-btn-sub').textContent='Ein Glas = '+glassMl()+' ml';
     renderWaterChart(); renderList('water');
   }
-  if(current==='weight'){ renderWeightStats(); renderWeightChart(); renderWeightList(); }
+  if(current==='weight'){ remRender(); renderWeightStats(); renderWeightChart(); renderWeightList(); }
   if(current==='settings'){
     $('set-goal').value=mem.settings.goalKg!=null?nf1.format(mem.settings.goalKg):'';
     $('set-glass').value=mem.settings.glassMl!=null?String(mem.settings.glassMl):'';
@@ -569,6 +619,7 @@ function render(){
 setInterval(function(){ if(current==='smoke'||current==='water'||current==='home') render(); },30000);
 if(!persistent) toast('Achtung: Dauerhaftes Speichern ist hier nicht möglich.');
 render();
+if(location.hash==='#weight'){history.replaceState(null,'',location.pathname);go('weight');}
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){});}
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){});}
 })();
