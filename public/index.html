@@ -30,6 +30,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tile .t-val{font-size:26px;font-weight:600;line-height:1.1}
 .tile .t-note{font-size:12px;opacity:.85}
 .tile.smoke{background:var(--coral-bg);color:var(--coral-d)}
+.tile.water{background:var(--teal-bg);color:var(--teal-d)}
+.big.water{border-color:#378ADD;background:var(--blue-bg);color:var(--blue-d)}
+.progress{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:12px}
+.progress>div{height:100%;background:#378ADD;width:0;transition:width .3s}
 .tile.weight{background:var(--blue-bg);color:var(--blue-d)}
 .tile.soon{background:transparent;border:1.5px dashed var(--line);color:var(--muted);justify-content:center;align-items:center;text-align:center;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
@@ -87,6 +91,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <span class="t-name">Gewicht</span>
       <span><span class="t-val" id="tile-weight-val">–</span><br><span class="t-note" id="tile-weight-note">noch kein Eintrag</span></span>
     </button>
+    <button class="tile water" data-go="water">
+      <span class="t-name">Wasser</span>
+      <span><span class="t-val" id="tile-water-val">0</span><br><span class="t-note" id="tile-water-note">Gläser heute</span></span>
+    </button>
     <div class="tile soon">Weitere Kacheln folgen</div>
   </div>
   <p class="hint">Alle Daten bleiben nur auf diesem Gerät in diesem Browser. Die App sendet nichts ins Internet. Mach ab und zu unter ⚙︎ eine Datensicherung.</p>
@@ -109,6 +117,26 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <h2>Einträge</h2>
   <div class="card" id="smoke-list"></div>
   <button class="secondary" id="smoke-add">Zigarette nachtragen</button>
+</section>
+
+<section id="v-water" class="hidden">
+  <header>
+    <button class="icon-btn" data-go="home">‹ Zurück</button>
+    <h1>Wasser</h1>
+    <span style="width:72px"></span>
+  </header>
+  <button class="big water" id="water-btn"><b>Ich trinke ein Glas Wasser</b><span id="water-btn-sub">Antippen zum Erfassen</span></button>
+  <div class="progress" aria-hidden="true"><div id="w-prog"></div></div>
+  <div class="stats">
+    <div class="stat"><small>Heute</small><strong id="wa-today">0</strong></div>
+    <div class="stat"><small>ca. Liter</small><strong id="wa-liter">0</strong></div>
+    <div class="stat"><small id="wa-goal-l">Ziel</small><strong id="wa-goal">0 / 10</strong></div>
+  </div>
+  <h2>Letzte 14 Tage (Gläser)</h2>
+  <div class="card chart" id="water-chart"></div>
+  <h2>Einträge</h2>
+  <div class="card" id="water-list"></div>
+  <button class="secondary" id="water-add">Glas nachtragen</button>
 </section>
 
 <section id="v-weight" class="hidden">
@@ -146,6 +174,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <span style="width:72px"></span>
   </header>
   <div class="card">
+    <label for="set-glass">Glasgröße in ml</label>
+    <input id="set-glass" type="text" inputmode="numeric" autocomplete="off" placeholder="250">
+    <div style="height:10px"></div>
+    <label for="set-wgoal">Trinkziel pro Tag in Gläsern</label>
+    <input id="set-wgoal" type="text" inputmode="numeric" autocomplete="off" placeholder="10">
+    <div style="height:10px"></div>
     <label for="set-goal">Zielgewicht in kg (optional)</label>
     <input id="set-goal" type="text" inputmode="decimal" autocomplete="off" placeholder="75">
     <div class="err" id="set-err"></div>
@@ -162,6 +196,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <h2>Export für Excel</h2>
   <div class="card">
     <button class="secondary" id="exp-smoke">Rauchen als CSV</button>
+    <button class="secondary" id="exp-water">Wasser als CSV</button>
     <button class="secondary" id="exp-weight">Gewicht als CSV</button>
   </div>
   <p class="hint" id="storage-hint"></p>
@@ -191,6 +226,7 @@ function load(){
   d.version=1;
   if(!Array.isArray(d.smoke)) d.smoke=[];
   if(!Array.isArray(d.weight)) d.weight=[];
+  if(!Array.isArray(d.water)) d.water=[];
   if(!d.settings||typeof d.settings!=='object') d.settings={};
   return d;
 }
@@ -210,7 +246,7 @@ function localInput(d){return dayKey(d)+'T'+hm(d);}
 
 var current='home';
 function go(v){
-  ['home','smoke','weight','settings'].forEach(function(k){$('v-'+k).classList.toggle('hidden',k!==v);});
+  ['home','smoke','water','weight','settings'].forEach(function(k){$('v-'+k).classList.toggle('hidden',k!==v);});
   current=v; render(); window.scrollTo(0,0);
 }
 document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){go(b.getAttribute('data-go'));});});
@@ -224,71 +260,91 @@ function toast(text,undo){
 }
 $('toast-undo').addEventListener('click',function(){ if(undoFn){undoFn();undoFn=null;} $('toast').style.display='none'; });
 
-$('smoke-btn').addEventListener('click',function(){
-  var e={id:uid(),t:new Date().toISOString()};
-  mem.smoke.push(e); save(); render();
+var MOD={
+  smoke:{color:'#D85A30',one:'Zigarette',many:'Zigaretten',label:'Zigaretten pro Tag, letzte 14 Tage',notePh:'Kaffee, Pause, Stress …'},
+  water:{color:'#378ADD',one:'Glas Wasser',many:'Gläser Wasser',label:'Gläser Wasser pro Tag, letzte 14 Tage',notePh:'zum Essen, nach dem Sport …'}
+};
+function glassMl(){var g=mem.settings.glassMl;return (typeof g==='number'&&g>=50&&g<=2000)?g:250;}
+function waterGoal(){var g=mem.settings.waterGoal;return (typeof g==='number'&&g>=1&&g<=40)?g:10;}
+var nf2=new Intl.NumberFormat('de-DE',{minimumFractionDigits:1,maximumFractionDigits:2});
+function logNow(k){
+  var e={id:uid(),t:new Date().toISOString()}; if(k==='water') e.ml=glassMl();
+  mem[k].push(e); save(); render();
   if(navigator.vibrate) try{navigator.vibrate(30);}catch(x){}
-  toast('Erfasst um '+hm(new Date(e.t))+' Uhr',function(){mem.smoke=mem.smoke.filter(function(s){return s.id!==e.id;});save();render();});
-});
+  toast('Erfasst um '+hm(new Date(e.t))+' Uhr',function(){mem[k]=mem[k].filter(function(s){return s.id!==e.id;});save();render();});
+}
+$('smoke-btn').addEventListener('click',function(){logNow('smoke');});
+$('water-btn').addEventListener('click',function(){logNow('water');});
 
-function smokeSorted(){return mem.smoke.slice().sort(function(a,b){return b.t<a.t?-1:1;});}
-function countsByDay(){var m={};mem.smoke.forEach(function(s){var k=dayKey(new Date(s.t));m[k]=(m[k]||0)+1;});return m;}
-function since(){
-  var s=smokeSorted(); if(!s.length) return '–';
+function sortedOf(k){return mem[k].slice().sort(function(a,b){return b.t<a.t?-1:1;});}
+function smokeSorted(){return sortedOf('smoke');}
+function countsOf(k){var m={};mem[k].forEach(function(s){var d=dayKey(new Date(s.t));m[d]=(m[d]||0)+1;});return m;}
+function countsByDay(){return countsOf('smoke');}
+function mlByDay(){var m={};mem.water.forEach(function(s){var d=dayKey(new Date(s.t));m[d]=(m[d]||0)+(s.ml||250);});return m;}
+function sinceOf(k){
+  var s=sortedOf(k); if(!s.length) return '–';
   var mins=Math.floor((Date.now()-new Date(s[0].t).getTime())/60000);
   if(mins<0) mins=0;
   if(mins>=60*48) return Math.floor(mins/1440)+' T';
   return Math.floor(mins/60)+':'+pad(mins%60);
 }
-function avg7(c){
-  if(!mem.smoke.length) return '–';
-  var first=new Date(smokeSorted().slice(-1)[0].t); var start=new Date(); start.setHours(0,0,0,0);
+function since(){return sinceOf('smoke');}
+function avg7(c,k){
+  k=k||'smoke';
+  if(!mem[k].length) return '–';
+  var first=new Date(sortedOf(k).slice(-1)[0].t); var start=new Date(); start.setHours(0,0,0,0);
   var days=0,sum=0;
   for(var i=1;i<=7;i++){var d=new Date(start);d.setDate(d.getDate()-i); if(d<new Date(first.getFullYear(),first.getMonth(),first.getDate())) break; days++; sum+=c[dayKey(d)]||0;}
-  if(!days) return '–';
-  return nf1.format(sum/days);
+  if(!days) return null;
+  return sum/days;
 }
 
 function svgEl(tag,attrs,text){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
 
-function renderSmokeChart(c){
-  var box=$('smoke-chart'); box.innerHTML='';
-  var W=320,H=140,pl=22,pb=20,pt=8; var days=[];
+function renderBarChart(boxId,c,opt){
+  var box=$(boxId); box.innerHTML='';
+  var W=320,H=140,pl=26,pb=20,pt=10; var days=[];
   var t=new Date();t.setHours(0,0,0,0);
   for(var i=13;i>=0;i--){var d=new Date(t);d.setDate(d.getDate()-i);days.push({d:d,n:c[dayKey(d)]||0});}
-  var max=Math.max(4,Math.max.apply(null,days.map(function(x){return x.n;})));
-  var svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Zigaretten pro Tag, letzte 14 Tage'});
+  var max=Math.max(opt.minMax,opt.goal||0,Math.max.apply(null,days.map(function(x){return x.n;})));
+  var svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':opt.label});
   var cw=(W-pl)/14;
-  [0,Math.round(max/2),max].forEach(function(v){var y=H-pb-(v/max)*(H-pb-pt);svg.appendChild(svgEl('line',{x1:pl,x2:W,y1:y,y2:y,stroke:'currentColor','stroke-opacity':'0.1'}));svg.appendChild(svgEl('text',{x:pl-4,y:y+3,'text-anchor':'end'},String(v)));});
+  [0,max/2,max].forEach(function(v){var y=H-pb-(v/max)*(H-pb-pt);svg.appendChild(svgEl('line',{x1:pl,x2:W,y1:y,y2:y,stroke:'currentColor','stroke-opacity':'0.1'}));svg.appendChild(svgEl('text',{x:pl-4,y:y+3,'text-anchor':'end'},opt.fmt(v)));});
+  if(opt.goal){var gy=H-pb-(opt.goal/max)*(H-pb-pt);svg.appendChild(svgEl('line',{x1:pl,x2:W,y1:gy,y2:gy,stroke:'#0F6E56','stroke-dasharray':'4 4'}));}
   days.forEach(function(x,i){
     var h=(x.n/max)*(H-pb-pt); var xx=pl+i*cw+cw*0.18;
-    if(x.n>0) svg.appendChild(svgEl('rect',{x:xx,y:H-pb-h,width:cw*0.64,height:h,rx:3,fill:'#D85A30'}));
-    if(x.n>0) svg.appendChild(svgEl('text',{x:xx+cw*0.32,y:H-pb-h-3,'text-anchor':'middle'},String(x.n)));
+    if(x.n>0) svg.appendChild(svgEl('rect',{x:xx,y:H-pb-h,width:cw*0.64,height:h,rx:3,fill:opt.color}));
+    if(x.n>0) svg.appendChild(svgEl('text',{x:xx+cw*0.32,y:H-pb-h-3,'text-anchor':'middle'},opt.fmt(x.n)));
     if(i%2===1||i===13) svg.appendChild(svgEl('text',{x:xx+cw*0.32,y:H-6,'text-anchor':'middle'},x.d.getDate()+'.'));
   });
   box.appendChild(svg);
 }
+function renderSmokeChart(c){renderBarChart('smoke-chart',c,{minMax:4,color:MOD.smoke.color,label:MOD.smoke.label,fmt:function(v){return String(Math.round(v));}});}
+function renderWaterChart(){
+  renderBarChart('water-chart',countsOf('water'),{minMax:4,goal:waterGoal(),color:MOD.water.color,label:MOD.water.label,fmt:function(v){return String(Math.round(v));}});
+}
 
-function renderSmokeList(){
-  var box=$('smoke-list'); box.innerHTML='';
-  var s=smokeSorted();
+function renderList(k){
+  var box=$(k+'-list'); box.innerHTML='';
+  var s=sortedOf(k);
   if(!s.length){var p=document.createElement('div');p.className='empty';p.textContent='Noch keine Einträge.';box.appendChild(p);return;}
   var showAll=box.getAttribute('data-all')==='1'; var limit=showAll?s.length:30; var lastDay='';
   s.slice(0,limit).forEach(function(e){
-    var d=new Date(e.t); var k=dayKey(d);
-    if(k!==lastDay){lastDay=k;var h=document.createElement('div');h.className='day-h';h.textContent=k===dayKey(new Date())?'Heute':dfDay.format(d);box.appendChild(h);}
+    var d=new Date(e.t); var dk=dayKey(d);
+    if(dk!==lastDay){lastDay=dk;var h=document.createElement('div');h.className='day-h';h.textContent=dk===dayKey(new Date())?'Heute':dfDay.format(d);box.appendChild(h);}
     var r=document.createElement('div');r.className='row';
-    var l=document.createElement('span');l.textContent=hm(d)+' Uhr'+(e.note?' · '+e.note:'');
+    var l=document.createElement('span');l.textContent=hm(d)+' Uhr'+(k==='water'?' · '+(e.ml||250)+' ml':'')+(e.note?' · '+e.note:'');
     var a=document.createElement('span');a.className='r-actions';
-    var b1=document.createElement('button');b1.className='mini';b1.textContent='Ändern';b1.addEventListener('click',function(){editSmoke(e);});
+    var b1=document.createElement('button');b1.className='mini';b1.textContent='Ändern';b1.addEventListener('click',function(){editEvent(k,e);});
     var b2=document.createElement('button');b2.className='mini del';b2.textContent='Löschen';b2.addEventListener('click',function(){
-      var backup=e; mem.smoke=mem.smoke.filter(function(x){return x.id!==e.id;});save();render();
-      toast('Eintrag gelöscht',function(){mem.smoke.push(backup);save();render();});
+      var backup=e; mem[k]=mem[k].filter(function(x){return x.id!==e.id;});save();render();
+      toast('Eintrag gelöscht',function(){mem[k].push(backup);save();render();});
     });
     a.appendChild(b1);a.appendChild(b2);r.appendChild(l);r.appendChild(a);box.appendChild(r);
   });
-  if(s.length>limit){var m=document.createElement('button');m.className='secondary';m.textContent='Alle '+s.length+' Einträge anzeigen';m.addEventListener('click',function(){box.setAttribute('data-all','1');renderSmokeList();});box.appendChild(m);}
+  if(s.length>limit){var m=document.createElement('button');m.className='secondary';m.textContent='Alle '+s.length+' Einträge anzeigen';m.addEventListener('click',function(){box.setAttribute('data-all','1');renderList(k);});box.appendChild(m);}
 }
+function renderSmokeList(){renderList('smoke');}
 
 function openDialog(title,build,onOk){
   $('dlg-title').textContent=title; $('dlg-body').innerHTML=''; $('dlg-err').textContent='';
@@ -300,21 +356,27 @@ function openDialog(title,build,onOk){
 function field(parent,labelText,input){var w=document.createElement('div');w.style.marginBottom='10px';var l=document.createElement('label');l.textContent=labelText;l.appendChild(input);w.appendChild(l);parent.appendChild(w);input.addEventListener('input',function(){$('dlg-err').textContent='';});return input;}
 function inp(type,val){var i=document.createElement('input');i.type=type;if(val!=null)i.value=val;return i;}
 
-function editSmoke(e){
-  var dt,note;
-  openDialog(e?'Zigarette bearbeiten':'Zigarette nachtragen',function(b){
+function editEvent(k,e){
+  var dt,note,ml; var M=MOD[k];
+  openDialog(e?M.one+' bearbeiten':M.one+' nachtragen',function(b){
     dt=field(b,'Datum und Uhrzeit',inp('datetime-local',localInput(e?new Date(e.t):new Date())));
-    note=field(b,'Notiz (optional)',inp('text',e&&e.note?e.note:''));note.placeholder='Kaffee, Pause, Stress …';note.maxLength=80;
+    if(k==='water'){ml=field(b,'Menge in ml',inp('text',String(e&&e.ml?e.ml:glassMl())));ml.inputMode='numeric';}
+    note=field(b,'Notiz (optional)',inp('text',e&&e.note?e.note:''));note.placeholder=M.notePh;note.maxLength=80;
   },function(){
     if(!dt.value) return 'Gib Datum und Uhrzeit ein.';
     var d=new Date(dt.value); if(isNaN(d)) return 'Das Datum ist ungültig.';
     if(d.getTime()>Date.now()+60000) return 'Der Zeitpunkt liegt in der Zukunft.';
+    var mlv=null;
+    if(k==='water'){ if(!/^\d+$/.test(ml.value.trim())) return 'Gib die Menge in ml als ganze Zahl ein.'; mlv=+ml.value.trim(); if(mlv<50||mlv>2000) return 'Gib eine Menge zwischen 50 und 2000 ml ein.'; }
     var n=note.value.trim();
-    if(e){e.t=d.toISOString(); if(n)e.note=n; else delete e.note;} else {var ne={id:uid(),t:d.toISOString()}; if(n)ne.note=n; mem.smoke.push(ne);}
+    var tgt=e; if(!tgt){tgt={id:uid()}; mem[k].push(tgt);}
+    tgt.t=d.toISOString(); if(n)tgt.note=n; else delete tgt.note; if(mlv!=null) tgt.ml=mlv;
     save(); return null;
   });
 }
-$('smoke-add').addEventListener('click',function(){editSmoke(null);});
+function editSmoke(e){editEvent('smoke',e);}
+$('smoke-add').addEventListener('click',function(){editEvent('smoke',null);});
+$('water-add').addEventListener('click',function(){editEvent('water',null);});
 
 /* Gewicht */
 function weightSorted(){return mem.weight.slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0;});}
@@ -405,12 +467,17 @@ function editWeight(e){
 }
 
 /* Einstellungen und Sicherung */
-$('set-goal').addEventListener('input',function(){$('set-err').textContent='';});
+['set-goal','set-glass','set-wgoal'].forEach(function(id){$(id).addEventListener('input',function(){$('set-err').textContent='';});});
 $('set-save').addEventListener('click',function(){
-  var v=$('set-goal').value.trim();
-  if(v===''){ delete mem.settings.goalKg; save(); toast('Zielgewicht entfernt'); return; }
-  var kg=parseKg(v); if(isNaN(kg)||kg<20||kg>400){ $('set-err').textContent='Gib ein Gewicht zwischen 20 und 400 kg ein.'; return; }
-  mem.settings.goalKg=kg; save(); toast('Zielgewicht gespeichert');
+  var g=$('set-glass').value.trim(), wg=$('set-wgoal').value.trim(), v=$('set-goal').value.trim();
+  var glass=null, wgoal=null, kg=null;
+  if(g!==''){ if(!/^\d+$/.test(g)||+g<50||+g>2000){ $('set-err').textContent='Gib eine Glasgröße zwischen 50 und 2000 ml ein.'; return; } glass=+g; }
+  if(wg!==''){ if(!/^\d+$/.test(wg)||+wg<1||+wg>40){ $('set-err').textContent='Gib ein Trinkziel zwischen 1 und 40 Gläsern ein.'; return; } wgoal=+wg; }
+  if(v!==''){ kg=parseKg(v); if(isNaN(kg)||kg<20||kg>400){ $('set-err').textContent='Gib ein Gewicht zwischen 20 und 400 kg ein.'; return; } }
+  if(glass!=null) mem.settings.glassMl=glass; else delete mem.settings.glassMl;
+  if(wgoal!=null) mem.settings.waterGoal=wgoal; else delete mem.settings.waterGoal;
+  if(kg!=null) mem.settings.goalKg=kg; else delete mem.settings.goalKg;
+  save(); toast('Einstellungen gespeichert'); render();
 });
 function download(name,content,type){
   var blob=new Blob([content],{type:type}); var a=document.createElement('a');
@@ -423,6 +490,11 @@ $('exp-smoke').addEventListener('click',function(){
   var lines=['Datum;Uhrzeit;Notiz'];
   smokeSorted().reverse().forEach(function(s){var d=new Date(s.t);lines.push(dayKey(d).split('-').reverse().join('.')+';'+hm(d)+';"'+(s.note||'').replace(/"/g,'""')+'"');});
   download('Besser leben Rauchen '+stamp()+'.csv','﻿'+lines.join('\r\n'),'text/csv');
+});
+$('exp-water').addEventListener('click',function(){
+  var lines=['Datum;Uhrzeit;Menge (ml);Notiz'];
+  sortedOf('water').reverse().forEach(function(s){var d=new Date(s.t);lines.push(dayKey(d).split('-').reverse().join('.')+';'+hm(d)+';'+(s.ml||250)+';"'+(s.note||'').replace(/"/g,'""')+'"');});
+  download('Besser leben Wasser '+stamp()+'.csv','\ufeff'+lines.join('\r\n'),'text/csv');
 });
 $('exp-weight').addEventListener('click',function(){
   var lines=['Datum;Gewicht (kg)'];
@@ -439,31 +511,52 @@ $('imp-file').addEventListener('change',function(){
       if(!d||!Array.isArray(d.smoke)||!Array.isArray(d.weight)) throw new Error('format');
       var smoke=d.smoke.filter(function(s){return s&&typeof s.t==='string'&&!isNaN(new Date(s.t));}).map(function(s){var o={id:String(s.id||uid()),t:s.t};if(typeof s.note==='string')o.note=s.note.slice(0,80);return o;});
       var weight=d.weight.filter(function(w){return w&&/^\d{4}-\d{2}-\d{2}$/.test(w.d)&&typeof w.kg==='number';}).map(function(w){return {id:String(w.id||uid()),d:w.d,kg:Math.round(w.kg*10)/10};});
-      if(!confirmReplace(smoke.length,weight.length)) return;
-      mem={version:1,smoke:smoke,weight:weight,settings:(d.settings&&typeof d.settings.goalKg==='number')?{goalKg:d.settings.goalKg}:{}};
+      var water=(Array.isArray(d.water)?d.water:[]).filter(function(s){return s&&typeof s.t==='string'&&!isNaN(new Date(s.t));}).map(function(s){var o={id:String(s.id||uid()),t:s.t,ml:(typeof s.ml==='number'&&s.ml>=50&&s.ml<=2000)?Math.round(s.ml):250};if(typeof s.note==='string')o.note=s.note.slice(0,80);return o;});
+      if(!confirmReplace(smoke.length,weight.length,water.length)) return;
+      var st={}; var ds=d.settings||{};
+      if(typeof ds.goalKg==='number') st.goalKg=ds.goalKg;
+      if(typeof ds.glassMl==='number'&&ds.glassMl>=50&&ds.glassMl<=2000) st.glassMl=Math.round(ds.glassMl);
+      if(typeof ds.waterGoal==='number'&&ds.waterGoal>=1&&ds.waterGoal<=40) st.waterGoal=Math.round(ds.waterGoal);
+      mem={version:1,smoke:smoke,water:water,weight:weight,settings:st};
       save(); render(); toast('Sicherung wiederhergestellt');
     }catch(e){ $('imp-err').textContent='Die Datei ist keine gültige Sicherung von „Besser leben“.'; }
   };
   r.readAsText(f);
 });
-function confirmReplace(s,w){ return window.confirm('Die Sicherung enthält '+s+' Zigaretten und '+w+' Gewichtseinträge. Die aktuellen Daten auf diesem Gerät werden dadurch ersetzt. Fortfahren?'); }
+function confirmReplace(s,w,wa){ return window.confirm('Die Sicherung enthält '+s+' Zigaretten, '+(wa||0)+' Gläser Wasser und '+w+' Gewichtseinträge. Die aktuellen Daten auf diesem Gerät werden dadurch ersetzt. Fortfahren?'); }
 
 function render(){
   var now=new Date(); $('today-label').textContent=dfLong.format(now);
   var c=countsByDay(); var today=c[dayKey(now)]||0;
   $('tile-smoke-val').textContent=String(today);
   $('tile-smoke-note').textContent=today===1?'Zigarette heute':'Zigaretten heute';
+  var wc=countsOf('water')[dayKey(now)]||0, wml=mlByDay()[dayKey(now)]||0, goalG=waterGoal();
+  $('tile-water-val').textContent=String(wc);
+  $('tile-water-val').textContent=wc+' / '+goalG;
+  $('tile-water-note').textContent=(wc>=goalG?'Ziel erreicht':'Gläser heute')+' · ca. '+nf2.format(wml/1000)+' l';
   var w=weightSorted();
   $('tile-weight-val').textContent=w.length?nf1.format(w[0].kg)+' kg':'–';
   $('tile-weight-note').textContent=w.length?'zuletzt '+new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'}).format(parseDay(w[0].d)):'noch kein Eintrag';
-  if(current==='smoke'){ $('s-today').textContent=String(today); $('s-since').textContent=since(); $('s-avg').textContent=avg7(c); renderSmokeChart(c); renderSmokeList(); }
+  if(current==='smoke'){ $('s-today').textContent=String(today); $('s-since').textContent=since(); var av=avg7(c,'smoke'); $('s-avg').textContent=(typeof av==='number')?nf1.format(av):'–'; renderSmokeChart(c); renderSmokeList(); }
+  if(current==='water'){
+    $('wa-today').textContent=String(wc);
+    $('wa-liter').textContent=nf2.format(wml/1000);
+    var pct=Math.round(wc*100/goalG);
+    $('wa-goal-l').textContent='Ziel';
+    $('wa-goal').textContent=wc>=goalG?'erreicht':wc+' / '+goalG;
+    $('w-prog').style.width=Math.min(100,pct)+'%';
+    $('water-btn-sub').textContent='Ein Glas = '+glassMl()+' ml';
+    renderWaterChart(); renderList('water');
+  }
   if(current==='weight'){ renderWeightStats(); renderWeightChart(); renderWeightList(); }
   if(current==='settings'){
-    $('set-goal').value=mem.settings.goalKg!=null?String(mem.settings.goalKg):'';
-    $('storage-hint').textContent=persistent?'Gespeichert: '+mem.smoke.length+' Zigaretten, '+mem.weight.length+' Gewichtseinträge. Daten liegen nur in diesem Browser auf diesem Gerät.':'Achtung: Dieser Browser erlaubt hier kein dauerhaftes Speichern. Einträge gehen beim Schließen verloren.';
+    $('set-goal').value=mem.settings.goalKg!=null?nf1.format(mem.settings.goalKg):'';
+    $('set-glass').value=mem.settings.glassMl!=null?String(mem.settings.glassMl):'';
+    $('set-wgoal').value=mem.settings.waterGoal!=null?String(mem.settings.waterGoal):'';
+    $('storage-hint').textContent=persistent?'Gespeichert: '+mem.smoke.length+' Zigaretten, '+mem.water.length+' Gläser Wasser, '+mem.weight.length+' Gewichtseinträge. Daten liegen nur in diesem Browser auf diesem Gerät.':'Achtung: Dieser Browser erlaubt hier kein dauerhaftes Speichern. Einträge gehen beim Schließen verloren.';
   }
 }
-setInterval(function(){ if(current==='smoke'||current==='home') render(); },30000);
+setInterval(function(){ if(current==='smoke'||current==='water'||current==='home') render(); },30000);
 if(!persistent) toast('Achtung: Dauerhaftes Speichern ist hier nicht möglich.');
 render();
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){});}
