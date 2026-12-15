@@ -36,6 +36,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .progress>div{height:100%;background:#378ADD;width:0;transition:width .3s}
 .remind{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--blue-bg);color:var(--blue-d);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px}
 .remind button{background:var(--blue);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:14px;white-space:nowrap}
+.range-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 8px}
+.range-row h2{margin:0}
+.range-row select{width:auto;max-width:62%;margin:0;padding:7px 10px;font-size:14px}
+.range-sum{margin:6px 2px 0}
 .tile.weight{background:var(--blue-bg);color:var(--blue-d)}
 .tile.soon{background:transparent;border:1.5px dashed var(--line);color:var(--muted);justify-content:center;align-items:center;text-align:center;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
@@ -115,8 +119,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="stat"><small>Seit letzter</small><strong id="s-since">–</strong></div>
     <div class="stat"><small>Ø 7 Tage</small><strong id="s-avg">–</strong></div>
   </div>
-  <h2>Letzte 14 Tage</h2>
+  <div class="range-row"><h2>Verlauf</h2><select id="smoke-range" aria-label="Zeitraum"><option value="7">Letzte 7 Tage</option><option value="14">Letzte 14 Tage</option><option value="m1">Letzter Monat</option><option value="m2">Letzte 2 Monate</option><option value="m3">Letzte 3 Monate (1 Vierteljahr)</option><option value="m6">Letzte 6 Monate (2 Vierteljahre, ½ Jahr)</option><option value="m12">Letztes Jahr</option></select></div>
   <div class="card chart" id="smoke-chart"></div>
+  <p class="sub range-sum" id="smoke-sum"></p>
   <h2>Einträge</h2>
   <div class="card" id="smoke-list"></div>
   <button class="secondary" id="smoke-add">Zigarette nachtragen</button>
@@ -135,8 +140,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="stat"><small>ca. Liter</small><strong id="wa-liter">0</strong></div>
     <div class="stat"><small id="wa-goal-l">Ziel</small><strong id="wa-goal">0 / 10</strong></div>
   </div>
-  <h2>Letzte 14 Tage (Gläser)</h2>
+  <div class="range-row"><h2>Verlauf (Gläser)</h2><select id="water-range" aria-label="Zeitraum"><option value="7">Letzte 7 Tage</option><option value="14">Letzte 14 Tage</option><option value="m1">Letzter Monat</option><option value="m2">Letzte 2 Monate</option><option value="m3">Letzte 3 Monate (1 Vierteljahr)</option><option value="m6">Letzte 6 Monate (2 Vierteljahre, ½ Jahr)</option><option value="m12">Letztes Jahr</option></select></div>
   <div class="card chart" id="water-chart"></div>
+  <p class="sub range-sum" id="water-sum"></p>
   <h2>Einträge</h2>
   <div class="card" id="water-list"></div>
   <button class="secondary" id="water-add">Glas nachtragen</button>
@@ -311,28 +317,51 @@ function avg7(c,k){
 
 function svgEl(tag,attrs,text){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
 
-function renderBarChart(boxId,c,opt){
-  var box=$(boxId); box.innerHTML='';
-  var W=320,H=140,pl=26,pb=20,pt=10; var days=[];
-  var t=new Date();t.setHours(0,0,0,0);
-  for(var i=13;i>=0;i--){var d=new Date(t);d.setDate(d.getDate()-i);days.push({d:d,n:c[dayKey(d)]||0});}
-  var max=Math.max(opt.minMax,opt.goal||0,Math.max.apply(null,days.map(function(x){return x.n;})));
+var MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+function rangeOf(k){var v=(mem.settings.ranges||{})[k];return /^(7|14|m1|m2|m3|m6|m12)$/.test(v||'')?v:'14';}
+function rangeStart(r){var t=new Date();t.setHours(0,0,0,0);var d=new Date(t);
+  if(r[0]==='m'){d.setMonth(d.getMonth()-(+r.slice(1)));d.setDate(d.getDate()+1);} else d.setDate(d.getDate()-(+r-1));
+  return d;}
+function buckets(r,c,firstDay){
+  var start=rangeStart(r), today=new Date(); today.setHours(0,0,0,0);
+  var days=Math.round((today-start)/86400000)+1, mode=days<=31?'day':days<=93?'week':'month';
+  var list=[], cur=null;
+  for(var d=new Date(start);d<=today;d.setDate(d.getDate()+1)){
+    var key=mode==='day'?dayKey(d):mode==='week'?(function(x){var m=new Date(x);m.setDate(m.getDate()-((m.getDay()+6)%7));return dayKey(m);})(d):d.getFullYear()+'-'+d.getMonth();
+    if(!cur||cur.key!==key){cur={key:key,start:new Date(d),sum:0,n:0};list.push(cur);}
+    if(!firstDay||d>=firstDay){cur.sum+=c[dayKey(d)]||0;cur.n++;}
+  }
+  list.forEach(function(b){b.v=b.n?b.sum/b.n:null;});
+  return {mode:mode,list:list,start:start};
+}
+function renderBarChart(k,c,opt){
+  var box=$(k+'-chart'); box.innerHTML='';
+  var r=rangeOf(k); $(k+'-range').value=r;
+  var s=sortedOf(k); var firstDay=s.length?new Date(s[s.length-1].t):null; if(firstDay)firstDay.setHours(0,0,0,0);
+  var B=buckets(r,c,firstDay), L=B.list, n=L.length;
+  var W=320,H=150,pl=26,pb=20,pt=12;
+  var vals=L.map(function(x){return x.v||0;});
+  var max=Math.max(opt.minMax,opt.goal||0,Math.max.apply(null,vals)); max=Math.ceil(max);
   var svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':opt.label});
-  var cw=(W-pl)/14;
-  [0,max/2,max].forEach(function(v){var y=H-pb-(v/max)*(H-pb-pt);svg.appendChild(svgEl('line',{x1:pl,x2:W,y1:y,y2:y,stroke:'currentColor','stroke-opacity':'0.1'}));svg.appendChild(svgEl('text',{x:pl-4,y:y+3,'text-anchor':'end'},opt.fmt(v)));});
+  var cw=(W-pl)/n;
+  [0,max/2,max].forEach(function(v){var y=H-pb-(v/max)*(H-pb-pt);svg.appendChild(svgEl('line',{x1:pl,x2:W,y1:y,y2:y,stroke:'currentColor','stroke-opacity':'0.1'}));svg.appendChild(svgEl('text',{x:pl-4,y:y+3,'text-anchor':'end'},String(Math.round(v*10)/10).replace('.',',')));});
   if(opt.goal){var gy=H-pb-(opt.goal/max)*(H-pb-pt);svg.appendChild(svgEl('line',{x1:pl,x2:W,y1:gy,y2:gy,stroke:'#0F6E56','stroke-dasharray':'4 4'}));}
-  days.forEach(function(x,i){
-    var h=(x.n/max)*(H-pb-pt); var xx=pl+i*cw+cw*0.18;
-    if(x.n>0) svg.appendChild(svgEl('rect',{x:xx,y:H-pb-h,width:cw*0.64,height:h,rx:3,fill:opt.color}));
-    if(x.n>0) svg.appendChild(svgEl('text',{x:xx+cw*0.32,y:H-pb-h-3,'text-anchor':'middle'},opt.fmt(x.n)));
-    if(i%2===1||i===13) svg.appendChild(svgEl('text',{x:xx+cw*0.32,y:H-6,'text-anchor':'middle'},x.d.getDate()+'.'));
+  var step=Math.ceil(n/7);
+  L.forEach(function(x,i){
+    var xx=pl+i*cw+cw*0.15, bw=Math.max(1.5,cw*0.7);
+    if(x.v){var h=(x.v/max)*(H-pb-pt);svg.appendChild(svgEl('rect',{x:xx,y:H-pb-h,width:bw,height:h,rx:Math.min(3,bw/3),fill:opt.color}));
+      if(n<=16) svg.appendChild(svgEl('text',{x:xx+bw/2,y:H-pb-h-3,'text-anchor':'middle'},B.mode==='day'?String(x.v):nf1.format(x.v)));}
+    if((n-1-i)%step===0){var lab=B.mode==='month'?MON[x.start.getMonth()]:B.mode==='week'?pad(x.start.getDate())+'.'+pad(x.start.getMonth()+1)+'.':x.start.getDate()+'.';
+      svg.appendChild(svgEl('text',{x:xx+bw/2,y:H-6,'text-anchor':'middle'},lab));}
   });
   box.appendChild(svg);
+  var total=0,dn=0; L.forEach(function(x){total+=x.sum;dn+=x.n;});
+  var per=B.mode==='day'?'':B.mode==='week'?' Balken: Ø pro Tag je Woche.':' Balken: Ø pro Tag je Monat.';
+  $(k+'-sum').textContent=dn?('Im Zeitraum: '+total+' '+(total===1?opt.one:opt.many)+', Ø '+nf1.format(total/dn)+' pro Tag.'+per):'Im Zeitraum noch keine Einträge.';
 }
-function renderSmokeChart(c){renderBarChart('smoke-chart',c,{minMax:4,color:MOD.smoke.color,label:MOD.smoke.label,fmt:function(v){return String(Math.round(v));}});}
-function renderWaterChart(){
-  renderBarChart('water-chart',countsOf('water'),{minMax:4,goal:waterGoal(),color:MOD.water.color,label:MOD.water.label,fmt:function(v){return String(Math.round(v));}});
-}
+function renderSmokeChart(c){renderBarChart('smoke',c,{minMax:4,color:MOD.smoke.color,label:'Zigaretten pro Tag',one:'Zigarette',many:'Zigaretten'});}
+function renderWaterChart(){renderBarChart('water',countsOf('water'),{minMax:4,goal:waterGoal(),color:MOD.water.color,label:'Gläser Wasser pro Tag',one:'Glas',many:'Gläser'});}
+['smoke','water'].forEach(function(k){$(k+'-range').addEventListener('change',function(){mem.settings.ranges=mem.settings.ranges||{};mem.settings.ranges[k]=this.value;save();render();});});
 
 function renderList(k){
   var box=$(k+'-list'); box.innerHTML='';
@@ -525,6 +554,7 @@ $('imp-file').addEventListener('change',function(){
       if(!confirmReplace(smoke.length,weight.length,water.length)) return;
       var st={}; var ds=d.settings||{};
       if(typeof ds.goalKg==='number') st.goalKg=ds.goalKg;
+      if(ds.ranges&&typeof ds.ranges==='object'){st.ranges={};['smoke','water'].forEach(function(k){if(/^(7|14|m1|m2|m3|m6|m12)$/.test(ds.ranges[k]||''))st.ranges[k]=ds.ranges[k];});}
       if(typeof ds.glassMl==='number'&&ds.glassMl>=50&&ds.glassMl<=2000) st.glassMl=Math.round(ds.glassMl);
       if(typeof ds.waterGoal==='number'&&ds.waterGoal>=1&&ds.waterGoal<=40) st.waterGoal=Math.round(ds.waterGoal);
       mem={version:1,smoke:smoke,water:water,weight:weight,settings:st};
