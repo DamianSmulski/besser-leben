@@ -34,6 +34,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .big.water{border-color:#378ADD;background:var(--blue-bg);color:var(--blue-d)}
 .progress{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:12px}
 .progress>div{height:100%;background:#378ADD;width:0;transition:width .3s}
+.remind{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--blue-bg);color:var(--blue-d);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px}
+.remind button{background:var(--blue);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:14px;white-space:nowrap}
 .tile.weight{background:var(--blue-bg);color:var(--blue-d)}
 .tile.soon{background:transparent;border:1.5px dashed var(--line);color:var(--muted);justify-content:center;align-items:center;text-align:center;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
@@ -82,6 +84,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div style="display:flex;align-items:center;gap:12px"><img src="icon-192.png" alt="" width="44" height="44" style="border-radius:11px"><div><h1>Besser leben</h1><p class="sub" id="today-label"></p></div></div>
     <button class="icon-btn" data-go="settings" aria-label="Einstellungen und Datensicherung">⚙︎</button>
   </header>
+  <div class="remind hidden" id="weigh-remind"><span>Sonntag: Zeit, dich zu wiegen.</span><button data-go="weight">Jetzt eintragen</button></div>
   <div class="tiles">
     <button class="tile smoke" data-go="smoke">
       <span class="t-name">Rauchen</span>
@@ -525,6 +528,12 @@ $('imp-file').addEventListener('change',function(){
 });
 function confirmReplace(s,w,wa){ return window.confirm('Die Sicherung enthält '+s+' Zigaretten, '+(wa||0)+' Gläser Wasser und '+w+' Gewichtseinträge. Die aktuellen Daten auf diesem Gerät werden dadurch ersetzt. Fortfahren?'); }
 
+function weighDue(now){
+  var sun=new Date(now); sun.setHours(9,0,0,0); sun.setDate(sun.getDate()-sun.getDay());
+  if(now<sun) sun.setDate(sun.getDate()-7);
+  var last=weightSorted()[0];
+  return !last || last.d<dayKey(sun);
+}
 function render(){
   var now=new Date(); $('today-label').textContent=dfLong.format(now);
   var c=countsByDay(); var today=c[dayKey(now)]||0;
@@ -534,6 +543,7 @@ function render(){
   $('tile-water-val').textContent=String(wc);
   $('tile-water-val').textContent=wc+' / '+goalG;
   $('tile-water-note').textContent=(wc>=goalG?'Ziel erreicht':'Gläser heute')+' · ca. '+nf2.format(wml/1000)+' l';
+  $('weigh-remind').classList.toggle('hidden',!weighDue(now));
   var w=weightSorted();
   $('tile-weight-val').textContent=w.length?nf1.format(w[0].kg)+' kg':'–';
   $('tile-weight-note').textContent=w.length?'zuletzt '+new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'}).format(parseDay(w[0].d)):'noch kein Eintrag';
