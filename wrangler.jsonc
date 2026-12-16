@@ -12,6 +12,6 @@
     "bindings": [{ "name": "REMINDER", "class_name": "Reminder" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Reminder"] }],
-  "triggers": { "crons": ["0 7 * * SUN", "0 8 * * SUN"] },
+  "triggers": { "crons": ["0 * * * *"] },
   "vars": { "APP_URL": "https://besser-leben.d-smulski.workers.dev" }
 }

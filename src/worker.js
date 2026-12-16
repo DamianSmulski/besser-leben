@@ -22,12 +22,23 @@ export class Reminder extends DurableObject {
   }
   async publicKey() { return (await this.keys()).pub; }
   async subs() { return (await this.ctx.storage.get("subs")) || {}; }
-  async add(endpoint) {
+  norm(v) { return typeof v === "object" && v ? v : { t: v || Date.now(), weigh: true, water: false }; }
+  async add(endpoint, topics) {
     const s = await this.subs();
     if (!s[endpoint] && Object.keys(s).length >= MAX_SUBS) throw new Error("voll");
-    s[endpoint] = Date.now();
+    const cur = this.norm(s[endpoint]);
+    if (!s[endpoint]) { cur.weigh = true; cur.water = false; }
+    if (topics && typeof topics === "object") { cur.weigh = topics.weigh === true; cur.water = topics.water === true; }
+    cur.t = Date.now();
+    s[endpoint] = cur;
     await this.ctx.storage.put("subs", s);
   }
+  async setLast(endpoint, type) {
+    const s = await this.subs(); if (!s[endpoint]) return;
+    const cur = this.norm(s[endpoint]); cur.last = type; s[endpoint] = cur;
+    await this.ctx.storage.put("subs", s);
+  }
+  async lastType(endpoint) { const v = (await this.subs())[endpoint]; return v ? this.norm(v).last || null : null; }
   async remove(endpoint) {
     const s = await this.subs(); delete s[endpoint];
     await this.ctx.storage.put("subs", s);
@@ -44,13 +55,16 @@ export class Reminder extends DurableObject {
     if (r.status === 404 || r.status === 410) await this.remove(endpoint);
     return r.status;
   }
-  async pushAll(sub) {
-    const res = {};
-    for (const e of Object.keys(await this.subs())) {
+  async pushTopic(topic, sub, test) {
+    const res = {}; const all = await this.subs();
+    for (const e of Object.keys(all)) {
+      if (!this.norm(all[e])[topic]) continue;
+      await this.setLast(e, test ? topic + "-test" : topic);
       try { res[e.slice(0, 40)] = await this.pushOne(e, sub); } catch (x) { res[e.slice(0, 40)] = String(x); }
     }
     return res;
   }
+  async testOne(endpoint, topic, sub) { await this.setLast(endpoint, topic + "-test"); return this.pushOne(endpoint, sub); }
 }
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -67,19 +81,22 @@ export default {
     let data; try { data = await req.json(); } catch { return json({ error: "json" }, 400); }
     const ep = data && data.endpoint;
     if (!okEndpoint(ep)) return json({ error: "endpoint" }, 400);
-    if (url.pathname === "/api/subscribe") { try { await s.add(ep); } catch { return json({ error: "voll" }, 429); } return json({ ok: true }); }
+    if (url.pathname === "/api/subscribe") { try { await s.add(ep, data.topics); } catch { return json({ error: "voll" }, 429); } return json({ ok: true }); }
     if (url.pathname === "/api/unsubscribe") { await s.remove(ep); return json({ ok: true }); }
     if (url.pathname === "/api/test") {
       if (!(await s.has(ep))) return json({ error: "unbekannt" }, 404);
-      return json({ status: await s.pushOne(ep, url.origin) });
+      const topic = data.topic === "water" ? "water" : "weigh";
+      return json({ status: await s.testOne(ep, topic, url.origin) });
     }
+    if (url.pathname === "/api/msg") { return json({ type: await s.lastType(ep) }); }
     return json({ error: "not found" }, 404);
   },
   async scheduled(event, env, ctx) {
-    // Zwei Zeitpläne (7 und 8 Uhr UTC) decken Sommer- und Winterzeit ab; gesendet wird nur, wenn es in Berlin 9 Uhr am Sonntag ist.
+    // Läuft stündlich; entscheidet nach deutscher Zeit (Sommer-/Winterzeit automatisch).
     const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", hour12: false }).formatToParts(new Date(event.scheduledTime));
     const wd = parts.find((p) => p.type === "weekday").value, hr = +parts.find((p) => p.type === "hour").value;
-    if (wd !== "Sun" || hr !== 9) return;
-    ctx.waitUntil(stub(env).pushAll(env.APP_URL || "https://besser-leben.d-smulski.workers.dev"));
+    const sub = env.APP_URL || "https://besser-leben.d-smulski.workers.dev";
+    if (wd === "Sun" && hr === 9) ctx.waitUntil(stub(env).pushTopic("weigh", sub));
+    if (hr === 12 || hr === 16 || hr === 20) ctx.waitUntil(stub(env).pushTopic("water", sub));
   },
 };
