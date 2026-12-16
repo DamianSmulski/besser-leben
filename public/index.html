@@ -62,6 +62,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .choice small{display:block;font-size:13px;font-weight:400;opacity:.85}
 .dots{display:flex;gap:4px;flex:none}
 .dots i{width:14px;height:14px;border-radius:50%;display:block}
+.choice.good{border-color:#639922;background:#EAF3DE;color:#27500A}
+.choice.mid{border-color:#BA7517;background:#FAEEDA;color:#633806}
+.choice.bad{border-color:#E24B4A;background:#FCEBEB;color:#791F1F}
+@media (prefers-color-scheme:dark){.choice.good{background:#1f3310;color:#C0DD97}.choice.mid{background:#3a2606;color:#FAC775}.choice.bad{background:#3d1414;color:#F7C1C1}}
+.thumb{width:34px;height:34px;flex:none}
 .tile.weight{background:var(--blue-bg);color:var(--blue-d)}
 .tile.soon{background:transparent;border:1.5px dashed var(--line);color:var(--muted);justify-content:center;align-items:center;text-align:center;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
@@ -240,9 +245,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </header>
   <p class="sub" style="margin:0 0 10px">Welchen Kaffee trinkst du gerade?</p>
   <div class="choices">
-    <button class="choice" data-kind="schwarz"><span class="dots"><i style="background:#4A2C12"></i></span><span>Schwarz</span></button>
-    <button class="choice" data-kind="milch"><span class="dots"><i style="background:#4A2C12"></i><i style="background:#F3E6D3;border:1px solid #B07A45"></i></span><span>Mit Milch</span></button>
-    <button class="choice" data-kind="milch_zucker"><span class="dots"><i style="background:#4A2C12"></i><i style="background:#F3E6D3;border:1px solid #B07A45"></i><i style="background:#fff;border:1px solid #B07A45;border-radius:3px"></i></span><span>Mit Milch und Zucker</span></button>
+    <button class="choice good" data-kind="schwarz"><svg class="thumb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(0deg)" aria-hidden="true"><path d="M7 10v11H3V10z" fill="currentColor" fill-opacity=".25"/><path d="M7 10l4-8c1.6 0 3 1.2 3 3v4h5.4a2 2 0 0 1 2 2.3l-1.3 8a2 2 0 0 1-2 1.7H7" fill="#fff" fill-opacity=".6"/></svg><span>Schwarz<small>gut</small></span></button>
+    <button class="choice mid" data-kind="milch"><svg class="thumb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(-90deg)" aria-hidden="true"><path d="M7 10v11H3V10z" fill="currentColor" fill-opacity=".25"/><path d="M7 10l4-8c1.6 0 3 1.2 3 3v4h5.4a2 2 0 0 1 2 2.3l-1.3 8a2 2 0 0 1-2 1.7H7" fill="#fff" fill-opacity=".6"/></svg><span>Mit Milch<small>geht so</small></span></button>
+    <button class="choice bad" data-kind="milch_zucker"><svg class="thumb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleY(-1)" aria-hidden="true"><path d="M7 10v11H3V10z" fill="currentColor" fill-opacity=".25"/><path d="M7 10l4-8c1.6 0 3 1.2 3 3v4h5.4a2 2 0 0 1 2 2.3l-1.3 8a2 2 0 0 1-2 1.7H7" fill="#fff" fill-opacity=".6"/></svg><span>Mit Milch und Zucker<small>lieber weniger</small></span></button>
   </div>
   <div class="stats">
     <div class="stat"><small>Heute</small><strong id="c-today">0</strong></div>
