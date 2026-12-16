@@ -237,7 +237,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="stat"><small>Ø 7 Tage</small><strong id="p-avg">–</strong></div>
   </div>
   <h2 id="pt-title">Gebetszeiten heute</h2>
-  <div class="card"><div class="ptimes" id="pt-list"></div><p class="sub" id="pt-next" style="margin-top:10px"></p></div>
+  <div class="card"><p class="sub" id="pt-loc" style="margin:0 0 10px"></p><div class="ptimes" id="pt-list"></div><p class="sub" id="pt-next" style="margin-top:10px"></p><button class="secondary" id="pt-auto">Standort jetzt aktualisieren</button></div>
   <div class="range-row"><h2>Verlauf</h2><select id="prayer-range" aria-label="Zeitraum"><option value="7">Letzte 7 Tage</option><option value="14">Letzte 14 Tage</option><option value="m1">Letzter Monat</option><option value="m2">Letzte 2 Monate</option><option value="m3">Letzte 3 Monate (1 Vierteljahr)</option><option value="m6">Letzte 6 Monate (2 Vierteljahre, ½ Jahr)</option><option value="m12">Letztes Jahr</option></select></div>
   <div class="card chart" id="prayer-chart"></div>
   <p class="sub range-sum" id="prayer-sum"></p>
@@ -503,15 +503,20 @@ function renderSmokeChart(c){renderBarChart('smoke',c,{minMax:4,color:MOD.smoke.
 function renderCoffeeChart(){renderBarChart('coffee',countsOf('coffee'),{minMax:3,color:MOD.coffee.color,label:'Kaffee pro Tag',one:'Kaffee',many:'Kaffees'});}
 function renderPrayerTimes(now){
   if(!window.PrayTimes) return;
-  var loc=prayerLoc(), list=PrayTimes.day(now.getFullYear(),now.getMonth()+1,now.getDate(),loc,'Europe/Berlin');
+  var loc=prayerLoc(), list=PrayTimes.day(now.getFullYear(),now.getMonth()+1,now.getDate(),loc,loc.zone);
   var nx=list.filter(function(p){return p.at>now;})[0];
-  if(!nx){var t=new Date(now);t.setDate(t.getDate()+1);nx=PrayTimes.day(t.getFullYear(),t.getMonth()+1,t.getDate(),loc,'Europe/Berlin')[0];nx.tomorrow=true;}
-  $('pt-title').textContent='Gebetszeiten heute · '+loc.name;
+  if(!nx){var t=new Date(now);t.setDate(t.getDate()+1);nx=PrayTimes.day(t.getFullYear(),t.getMonth()+1,t.getDate(),loc,loc.zone)[0];nx.tomorrow=true;}
+  var auto=mem.settings.prayerAutoLoc!==false;
+  $('pt-title').textContent='Gebetszeiten heute';
+  var fmtC=function(v,p,n){return Math.abs(v).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+'° '+(v>=0?p:n);};
+  $('pt-loc').textContent=(loc.auto?'Aktueller Standort ('+fmtC(loc.lat,'N','S')+', '+fmtC(loc.lon,'O','W')+')':'Ort: '+loc.name)+(loc.at?' · aktualisiert '+hm(new Date(loc.at))+' Uhr':'')+(locErr?' · '+locErr:'');
+  $('pt-auto').textContent=auto?'Standort jetzt aktualisieren':'Standort des Handys verwenden';
   var box=$('pt-list'); box.innerHTML='';
   list.forEach(function(p){var d=document.createElement('div');if(!nx.tomorrow&&p.key===nx.key)d.className='next';var sm=document.createElement('small');sm.textContent=p.name;var st=document.createElement('strong');st.textContent=p.hm;d.appendChild(sm);d.appendChild(st);box.appendChild(d);});
   var mins=Math.round((nx.at-now)/60000);
   $('pt-next').textContent='Nächstes Gebet: '+nx.name+' ('+nx.label+')'+(nx.tomorrow?' morgen':'')+' um '+nx.hm+' Uhr, in '+(mins>=60?Math.floor(mins/60)+' Std. '+(mins%60)+' Min.':mins+' Min.')+' · Methode: Muslim World League, Asr Standard.';
 }
+$('pt-auto').addEventListener('click',function(){mem.settings.prayerAutoLoc=true;save();updateLocation(true);toast('Standort wird ermittelt …');});
 function renderPrayerChart(){renderBarChart('prayer',countsOf('prayer'),{minMax:3,color:MOD.prayer.color,label:'Gebete pro Tag',one:'Gebet',many:'Gebete'});}
 function renderWaterChart(){renderBarChart('water',countsOf('water'),{minMax:4,goal:waterGoal(),color:MOD.water.color,label:'Gläser Wasser pro Tag',one:'Glas',many:'Gläser'});}
 ['smoke','water','prayer','coffee'].forEach(function(k){$(k+'-range').addEventListener('change',function(){mem.settings.ranges=mem.settings.ranges||{};mem.settings.ranges[k]=this.value;save();render();});});
@@ -746,7 +751,25 @@ var REM={
   water:{p:'wrem',flag:'waterReminder',on:'Eingeschaltet: Um 12, 16 und 20 Uhr kommt eine Benachrichtigung, wenn du hinter deinem Tagesziel liegst.',off:'Um 12, 16 und 20 Uhr eine Benachrichtigung, aber nur, wenn du hinter deinem Tagesziel liegst.',bOn:'Trink-Erinnerung ausschalten',bOff:'Trink-Erinnerung einschalten'}
 };
 function topics(){return {weigh:mem.settings.weighReminder===true,water:mem.settings.waterReminder===true,prayer:mem.settings.prayerReminder===true};}
-function prayerLoc(){var l=mem.settings.prayerLoc;return (l&&typeof l.lat==='number')?l:{name:'Osnabrück',lat:52.2799,lon:8.0472};}
+function deviceZone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Berlin';}catch(e){return 'Europe/Berlin';}}
+function prayerLoc(){var l=mem.settings.prayerLoc;l=(l&&typeof l.lat==='number')?l:{name:'Osnabrück',lat:52.2799,lon:8.0472};l.zone=deviceZone();return l;}
+/* Standort des Handys für die Gebetszeiten (auf ca. 1 km gerundet, nur beim Öffnen der App) */
+var locBusy=false,locErr='';
+function updateLocation(force){
+  if(mem.settings.prayerAutoLoc===false||!navigator.geolocation||locBusy) return;
+  var l=mem.settings.prayerLoc; if(!force&&l&&l.at&&Date.now()-l.at<20*60000) return;
+  locBusy=true;
+  navigator.geolocation.getCurrentPosition(function(p){
+    locBusy=false; locErr='';
+    var lat=Math.round(p.coords.latitude*100)/100, lon=Math.round(p.coords.longitude*100)/100, old=mem.settings.prayerLoc;
+    var moved=!old||typeof old.lat!=='number'||Math.abs(old.lat-lat)>0.04||Math.abs(old.lon-lon)>0.06||old.zone!==deviceZone();
+    mem.settings.prayerLoc={name:'aktueller Standort',lat:lat,lon:lon,at:Date.now(),zone:deviceZone(),auto:true}; save();
+    if(moved&&mem.settings.prayerReminder===true){currentSub().then(function(sub){if(sub)return api('/api/subscribe',{endpoint:sub.endpoint,topics:topics(),loc:prayerLoc()});}).catch(function(){});}
+    if(current==='prayer'||current==='home') render();
+  },function(e){locBusy=false;locErr=e&&e.code===1?'Standortzugriff verweigert – es gilt der zuletzt bekannte Ort.':'Standort gerade nicht ermittelbar – es gilt der zuletzt bekannte Ort.';if(current==='prayer')render();},
+  {enableHighAccuracy:false,maximumAge:20*60000,timeout:20000});
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)updateLocation(false);});
 function remRender(t){
   t=t||'weigh'; var R=REM[t],P=R.p;
   if(!pushSupported()){$(P+'-status').textContent='Benachrichtigungen gehen nur in der installierten App.';$(P+'-toggle').classList.add('hidden');$(P+'-test').classList.add('hidden');return;}
@@ -864,6 +887,7 @@ function render(){
 setInterval(function(){ if(current==='smoke'||current==='water'||current==='prayer'||current==='coffee'||current==='home') render(); },30000);
 if(!persistent) toast('Achtung: Dauerhaftes Speichern ist hier nicht möglich.');
 render();
+updateLocation(false);
 if(/^#(weight|water|prayer)$/.test(location.hash)){var hv=location.hash.slice(1);history.replaceState(null,'',location.pathname);go(hv);}
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){});}
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){});}

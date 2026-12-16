@@ -31,7 +31,7 @@ export class Reminder extends DurableObject {
     const cur = this.norm(s[endpoint]);
     if (!s[endpoint]) { cur.weigh = true; cur.water = false; }
     if (topics && typeof topics === "object") { cur.weigh = topics.weigh === true; cur.water = topics.water === true; cur.prayer = topics.prayer === true; }
-    if (loc && typeof loc.lat === "number" && typeof loc.lon === "number" && Math.abs(loc.lat) <= 66 && Math.abs(loc.lon) <= 180) cur.loc = { lat: loc.lat, lon: loc.lon, name: String(loc.name || "").slice(0, 60) };
+    if (loc && typeof loc.lat === "number" && typeof loc.lon === "number" && Math.abs(loc.lat) <= 66 && Math.abs(loc.lon) <= 180) cur.loc = { lat: Math.round(loc.lat * 100) / 100, lon: Math.round(loc.lon * 100) / 100, name: String(loc.name || "").slice(0, 60), zone: validZone(loc.zone) };
     if (!cur.prayer) delete cur.loc;
     cur.t = Date.now();
     s[endpoint] = cur;
@@ -92,13 +92,14 @@ export class Reminder extends DurableObject {
   }
 }
 
-function berlinYMD(ms) {
-  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms)).split("-");
+function validZone(z) { try { if (typeof z === "string" && z.length < 64) { new Intl.DateTimeFormat("en", { timeZone: z }); return z; } } catch {} return "Europe/Berlin"; }
+function zoneYMD(ms, zone) {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms)).split("-");
   return [+p[0], +p[1], +p[2]];
 }
 function prayersAround(loc, ms) {
-  const out = [];
-  for (const off of [0, 1]) { const [y, m, d] = berlinYMD(ms + off * 86400000); out.push(...PT.day(y, m, d, loc, "Europe/Berlin")); }
+  const zone = loc.zone || "Europe/Berlin", out = [];
+  for (const off of [-1, 0, 1]) { const [y, m, d] = zoneYMD(ms + off * 86400000, zone); out.push(...PT.day(y, m, d, loc, zone)); }
   return out;
 }
 function nextPrayer(loc, ms) { return prayersAround(loc, ms).find((p) => p.at.getTime() > ms) || prayersAround(loc, ms)[0]; }
