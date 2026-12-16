@@ -53,6 +53,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .remind.water button{background:var(--teal)}
 .t-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;width:100%}
 .t-icon{width:48px;height:48px;flex:none;margin:-4px -4px 0 0}
+:root{--brown:#7A4A1E;--brown-bg:#F5EBDD;--brown-d:#5A3412}
+@media (prefers-color-scheme:dark){:root{--brown-bg:#3A2614;--brown-d:#EBD2B4}}
+.tile.coffee{background:var(--brown-bg);color:var(--brown-d)}
+.choices{display:grid;gap:10px}
+.choice{width:100%;border:2px solid #B07A45;background:var(--brown-bg);color:var(--brown-d);border-radius:18px;padding:18px 16px;display:flex;align-items:center;gap:14px;text-align:left;font-size:18px;font-weight:600;transition:transform .08s}
+.choice:active{transform:scale(.98)}
+.choice small{display:block;font-size:13px;font-weight:400;opacity:.85}
+.dots{display:flex;gap:4px;flex:none}
+.dots i{width:14px;height:14px;border-radius:50%;display:block}
 .tile.weight{background:var(--blue-bg);color:var(--blue-d)}
 .tile.soon{background:transparent;border:1.5px dashed var(--line);color:var(--muted);justify-content:center;align-items:center;text-align:center;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
@@ -141,6 +150,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
  <path d="M14 10l2 2M50 10l-2 2M8 22h3M56 22h-3" stroke="#7F77DD" stroke-width="2"/></svg></span>
       <span><span class="t-val" id="tile-prayer-val">0</span><br><span class="t-note" id="tile-prayer-note">heute</span></span>
     </button>
+    <button class="tile coffee" data-go="coffee">
+      <span class="t-head"><span class="t-name">Kaffee</span><svg class="t-icon" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 8c-2 3 2 5 0 8M30 6c-2 3 2 6 0 10M38 8c-2 3 2 5 0 8" stroke="currentColor" stroke-width="2.2" opacity=".55"/>
+ <path d="M12 22h36v14a16 16 0 0 1-16 16h-4a16 16 0 0 1-16-16z" fill="#fff" stroke="currentColor" stroke-width="2.2"/>
+ <path d="M14.5 26h31v10a13.5 13.5 0 0 1-13.5 13.5h-4A13.5 13.5 0 0 1 14.5 36z" fill="#8B5A2B"/>
+ <path d="M48 27h3a7 7 0 0 1 0 14h-4" stroke="currentColor" stroke-width="2.6"/>
+ <path d="M4 56h52" stroke="currentColor" stroke-width="2.6"/>
+ <path d="M8 56c2 3 6 4 10 4h24c4 0 8-1 10-4" stroke="currentColor" stroke-width="2.2"/></svg></span>
+      <span><span class="t-val" id="tile-coffee-val">0</span><br><span class="t-note" id="tile-coffee-note">heute</span></span>
+    </button>
     <div class="tile soon">Weitere Kacheln folgen</div>
   </div>
   <p class="hint">Alle Daten bleiben nur auf diesem Gerät in diesem Browser. Die App sendet nichts ins Internet. Mach ab und zu unter ⚙︎ eine Datensicherung.</p>
@@ -214,6 +232,32 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <button class="secondary" id="prayer-add">Gebet nachtragen</button>
 </section>
 
+<section id="v-coffee" class="hidden">
+  <header>
+    <button class="icon-btn" data-go="home">‹ Zurück</button>
+    <h1>Kaffee</h1>
+    <span style="width:72px"></span>
+  </header>
+  <p class="sub" style="margin:0 0 10px">Welchen Kaffee trinkst du gerade?</p>
+  <div class="choices">
+    <button class="choice" data-kind="schwarz"><span class="dots"><i style="background:#4A2C12"></i></span><span>Schwarz</span></button>
+    <button class="choice" data-kind="milch"><span class="dots"><i style="background:#4A2C12"></i><i style="background:#F3E6D3;border:1px solid #B07A45"></i></span><span>Mit Milch</span></button>
+    <button class="choice" data-kind="milch_zucker"><span class="dots"><i style="background:#4A2C12"></i><i style="background:#F3E6D3;border:1px solid #B07A45"></i><i style="background:#fff;border:1px solid #B07A45;border-radius:3px"></i></span><span>Mit Milch und Zucker</span></button>
+  </div>
+  <div class="stats">
+    <div class="stat"><small>Heute</small><strong id="c-today">0</strong></div>
+    <div class="stat"><small>Seit letztem</small><strong id="c-since">–</strong></div>
+    <div class="stat"><small>Ø 7 Tage</small><strong id="c-avg">–</strong></div>
+  </div>
+  <p class="sub range-sum" id="c-mix"></p>
+  <div class="range-row"><h2>Verlauf</h2><select id="coffee-range" aria-label="Zeitraum"><option value="7">Letzte 7 Tage</option><option value="14">Letzte 14 Tage</option><option value="m1">Letzter Monat</option><option value="m2">Letzte 2 Monate</option><option value="m3">Letzte 3 Monate (1 Vierteljahr)</option><option value="m6">Letzte 6 Monate (2 Vierteljahre, ½ Jahr)</option><option value="m12">Letztes Jahr</option></select></div>
+  <div class="card chart" id="coffee-chart"></div>
+  <p class="sub range-sum" id="coffee-sum"></p>
+  <h2>Einträge</h2>
+  <div class="card" id="coffee-list"></div>
+  <button class="secondary" id="coffee-add">Kaffee nachtragen</button>
+</section>
+
 <section id="v-weight" class="hidden">
   <header>
     <button class="icon-btn" data-go="home">‹ Zurück</button>
@@ -280,6 +324,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <button class="secondary" id="exp-smoke">Rauchen als CSV</button>
     <button class="secondary" id="exp-water">Wasser als CSV</button>
     <button class="secondary" id="exp-prayer">Gebete als CSV</button>
+    <button class="secondary" id="exp-coffee">Kaffee als CSV</button>
     <button class="secondary" id="exp-weight">Gewicht als CSV</button>
   </div>
   <p class="hint" id="storage-hint"></p>
@@ -311,6 +356,7 @@ function load(){
   if(!Array.isArray(d.weight)) d.weight=[];
   if(!Array.isArray(d.water)) d.water=[];
   if(!Array.isArray(d.prayer)) d.prayer=[];
+  if(!Array.isArray(d.coffee)) d.coffee=[];
   if(!d.settings||typeof d.settings!=='object') d.settings={};
   return d;
 }
@@ -330,7 +376,7 @@ function localInput(d){return dayKey(d)+'T'+hm(d);}
 
 var current='home';
 function go(v){
-  ['home','smoke','water','prayer','weight','settings'].forEach(function(k){$('v-'+k).classList.toggle('hidden',k!==v);});
+  ['home','smoke','water','prayer','coffee','weight','settings'].forEach(function(k){$('v-'+k).classList.toggle('hidden',k!==v);});
   current=v; render(); window.scrollTo(0,0);
 }
 document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){go(b.getAttribute('data-go'));});});
@@ -346,14 +392,16 @@ $('toast-undo').addEventListener('click',function(){ if(undoFn){undoFn();undoFn=
 
 var MOD={
   smoke:{color:'#D85A30',one:'Zigarette',many:'Zigaretten',label:'Zigaretten pro Tag, letzte 14 Tage',notePh:'Kaffee, Pause, Stress …'},
+  coffee:{color:'#8B5A2B',one:'Kaffee',many:'Kaffees',label:'Kaffee pro Tag',notePh:'zum Frühstück, im Büro …'},
   prayer:{color:'#7F77DD',one:'Gebet',many:'Gebete',label:'Gebete pro Tag',notePh:'Morgengebet, Abendgebet …'},
   water:{color:'#378ADD',one:'Glas Wasser',many:'Gläser Wasser',label:'Gläser Wasser pro Tag, letzte 14 Tage',notePh:'zum Essen, nach dem Sport …'}
 };
 function glassMl(){var g=mem.settings.glassMl;return (typeof g==='number'&&g>=50&&g<=2000)?g:250;}
 function waterGoal(){var g=mem.settings.waterGoal;return (typeof g==='number'&&g>=1&&g<=40)?g:10;}
 var nf2=new Intl.NumberFormat('de-DE',{minimumFractionDigits:1,maximumFractionDigits:2});
-function logNow(k){
-  var e={id:uid(),t:new Date().toISOString()}; if(k==='water') e.ml=glassMl();
+var KIND={schwarz:'schwarz',milch:'mit Milch',milch_zucker:'mit Milch und Zucker'};
+function logNow(k,extra){
+  var e={id:uid(),t:new Date().toISOString()}; if(k==='water') e.ml=glassMl(); if(extra) for(var x in extra) e[x]=extra[x];
   mem[k].push(e); save(); render();
   if(navigator.vibrate) try{navigator.vibrate(30);}catch(x){}
   toast('Erfasst um '+hm(new Date(e.t))+' Uhr',function(){mem[k]=mem[k].filter(function(s){return s.id!==e.id;});save();render();});
@@ -361,6 +409,7 @@ function logNow(k){
 $('smoke-btn').addEventListener('click',function(){logNow('smoke');});
 $('water-btn').addEventListener('click',function(){logNow('water');});
 $('prayer-btn').addEventListener('click',function(){logNow('prayer');});
+document.querySelectorAll('#v-coffee .choice').forEach(function(b){b.addEventListener('click',function(){logNow('coffee',{kind:b.getAttribute('data-kind')});});});
 
 function sortedOf(k){return mem[k].slice().sort(function(a,b){return b.t<a.t?-1:1;});}
 function smokeSorted(){return sortedOf('smoke');}
@@ -430,9 +479,10 @@ function renderBarChart(k,c,opt){
   $(k+'-sum').textContent=dn?('Im Zeitraum: '+total+' '+(total===1?opt.one:opt.many)+', Ø '+nf1.format(total/dn)+' pro Tag.'+per):'Im Zeitraum noch keine Einträge.';
 }
 function renderSmokeChart(c){renderBarChart('smoke',c,{minMax:4,color:MOD.smoke.color,label:'Zigaretten pro Tag',one:'Zigarette',many:'Zigaretten'});}
+function renderCoffeeChart(){renderBarChart('coffee',countsOf('coffee'),{minMax:3,color:MOD.coffee.color,label:'Kaffee pro Tag',one:'Kaffee',many:'Kaffees'});}
 function renderPrayerChart(){renderBarChart('prayer',countsOf('prayer'),{minMax:3,color:MOD.prayer.color,label:'Gebete pro Tag',one:'Gebet',many:'Gebete'});}
 function renderWaterChart(){renderBarChart('water',countsOf('water'),{minMax:4,goal:waterGoal(),color:MOD.water.color,label:'Gläser Wasser pro Tag',one:'Glas',many:'Gläser'});}
-['smoke','water','prayer'].forEach(function(k){$(k+'-range').addEventListener('change',function(){mem.settings.ranges=mem.settings.ranges||{};mem.settings.ranges[k]=this.value;save();render();});});
+['smoke','water','prayer','coffee'].forEach(function(k){$(k+'-range').addEventListener('change',function(){mem.settings.ranges=mem.settings.ranges||{};mem.settings.ranges[k]=this.value;save();render();});});
 
 function renderList(k){
   var box=$(k+'-list'); box.innerHTML='';
@@ -443,7 +493,7 @@ function renderList(k){
     var d=new Date(e.t); var dk=dayKey(d);
     if(dk!==lastDay){lastDay=dk;var h=document.createElement('div');h.className='day-h';h.textContent=dk===dayKey(new Date())?'Heute':dfDay.format(d);box.appendChild(h);}
     var r=document.createElement('div');r.className='row';
-    var l=document.createElement('span');l.textContent=hm(d)+' Uhr'+(k==='water'?' · '+(e.ml||250)+' ml':'')+(e.note?' · '+e.note:'');
+    var l=document.createElement('span');l.textContent=hm(d)+' Uhr'+(k==='water'?' · '+(e.ml||250)+' ml':'')+(k==='coffee'&&KIND[e.kind]?' · '+KIND[e.kind]:'')+(e.note?' · '+e.note:'');
     var a=document.createElement('span');a.className='r-actions';
     var b1=document.createElement('button');b1.className='mini';b1.textContent='Ändern';b1.addEventListener('click',function(){editEvent(k,e);});
     var b2=document.createElement('button');b2.className='mini del';b2.textContent='Löschen';b2.addEventListener('click',function(){
@@ -467,10 +517,11 @@ function field(parent,labelText,input){var w=document.createElement('div');w.sty
 function inp(type,val){var i=document.createElement('input');i.type=type;if(val!=null)i.value=val;return i;}
 
 function editEvent(k,e){
-  var dt,note,ml; var M=MOD[k];
+  var dt,note,ml,kind; var M=MOD[k];
   openDialog(e?M.one+' bearbeiten':M.one+' nachtragen',function(b){
     dt=field(b,'Datum und Uhrzeit',inp('datetime-local',localInput(e?new Date(e.t):new Date())));
     if(k==='water'){ml=field(b,'Menge in ml',inp('text',String(e&&e.ml?e.ml:glassMl())));ml.inputMode='numeric';}
+    if(k==='coffee'){kind=document.createElement('select');Object.keys(KIND).forEach(function(v){var o=document.createElement('option');o.value=v;o.textContent='Kaffee '+KIND[v];kind.appendChild(o);});kind.value=(e&&KIND[e.kind])?e.kind:'schwarz';field(b,'Art',kind);}
     note=field(b,'Notiz (optional)',inp('text',e&&e.note?e.note:''));note.placeholder=M.notePh;note.maxLength=80;
   },function(){
     if(!dt.value) return 'Gib Datum und Uhrzeit ein.';
@@ -480,7 +531,7 @@ function editEvent(k,e){
     if(k==='water'){ if(!/^\d+$/.test(ml.value.trim())) return 'Gib die Menge in ml als ganze Zahl ein.'; mlv=+ml.value.trim(); if(mlv<50||mlv>2000) return 'Gib eine Menge zwischen 50 und 2000 ml ein.'; }
     var n=note.value.trim();
     var tgt=e; if(!tgt){tgt={id:uid()}; mem[k].push(tgt);}
-    tgt.t=d.toISOString(); if(n)tgt.note=n; else delete tgt.note; if(mlv!=null) tgt.ml=mlv;
+    tgt.t=d.toISOString(); if(n)tgt.note=n; else delete tgt.note; if(mlv!=null) tgt.ml=mlv; if(kind) tgt.kind=kind.value;
     save(); return null;
   });
 }
@@ -488,6 +539,7 @@ function editSmoke(e){editEvent('smoke',e);}
 $('smoke-add').addEventListener('click',function(){editEvent('smoke',null);});
 $('water-add').addEventListener('click',function(){editEvent('water',null);});
 $('prayer-add').addEventListener('click',function(){editEvent('prayer',null);});
+$('coffee-add').addEventListener('click',function(){editEvent('coffee',null);});
 
 /* Gewicht */
 function weightSorted(){return mem.weight.slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0;});}
@@ -607,6 +659,11 @@ $('exp-water').addEventListener('click',function(){
   sortedOf('water').reverse().forEach(function(s){var d=new Date(s.t);lines.push(dayKey(d).split('-').reverse().join('.')+';'+hm(d)+';'+(s.ml||250)+';"'+(s.note||'').replace(/"/g,'""')+'"');});
   download('Besser leben Wasser '+stamp()+'.csv','\ufeff'+lines.join('\r\n'),'text/csv');
 });
+$('exp-coffee').addEventListener('click',function(){
+  var lines=['Datum;Uhrzeit;Art;Notiz'];
+  sortedOf('coffee').reverse().forEach(function(s){var d=new Date(s.t);lines.push(dayKey(d).split('-').reverse().join('.')+';'+hm(d)+';'+(KIND[s.kind]||'')+';"'+(s.note||'').replace(/"/g,'""')+'"');});
+  download('Besser leben Kaffee '+stamp()+'.csv','\ufeff'+lines.join('\r\n'),'text/csv');
+});
 $('exp-prayer').addEventListener('click',function(){
   var lines=['Datum;Uhrzeit;Notiz'];
   sortedOf('prayer').reverse().forEach(function(s){var d=new Date(s.t);lines.push(dayKey(d).split('-').reverse().join('.')+';'+hm(d)+';"'+(s.note||'').replace(/"/g,'""')+'"');});
@@ -629,19 +686,20 @@ $('imp-file').addEventListener('change',function(){
       var weight=d.weight.filter(function(w){return w&&/^\d{4}-\d{2}-\d{2}$/.test(w.d)&&typeof w.kg==='number';}).map(function(w){return {id:String(w.id||uid()),d:w.d,kg:Math.round(w.kg*10)/10};});
       var water=(Array.isArray(d.water)?d.water:[]).filter(function(s){return s&&typeof s.t==='string'&&!isNaN(new Date(s.t));}).map(function(s){var o={id:String(s.id||uid()),t:s.t,ml:(typeof s.ml==='number'&&s.ml>=50&&s.ml<=2000)?Math.round(s.ml):250};if(typeof s.note==='string')o.note=s.note.slice(0,80);return o;});
       var prayer=(Array.isArray(d.prayer)?d.prayer:[]).filter(function(s){return s&&typeof s.t==='string'&&!isNaN(new Date(s.t));}).map(function(s){var o={id:String(s.id||uid()),t:s.t};if(typeof s.note==='string')o.note=s.note.slice(0,80);return o;});
-      if(!confirmReplace(smoke.length,weight.length,water.length,prayer.length)) return;
+      var coffee=(Array.isArray(d.coffee)?d.coffee:[]).filter(function(s){return s&&typeof s.t==='string'&&!isNaN(new Date(s.t));}).map(function(s){var o={id:String(s.id||uid()),t:s.t,kind:KIND[s.kind]?s.kind:'schwarz'};if(typeof s.note==='string')o.note=s.note.slice(0,80);return o;});
+      if(!confirmReplace(smoke.length,weight.length,water.length,prayer.length,coffee.length)) return;
       var st={}; var ds=d.settings||{};
       if(typeof ds.goalKg==='number') st.goalKg=ds.goalKg;
-      if(ds.ranges&&typeof ds.ranges==='object'){st.ranges={};['smoke','water','prayer'].forEach(function(k){if(/^(7|14|m1|m2|m3|m6|m12)$/.test(ds.ranges[k]||''))st.ranges[k]=ds.ranges[k];});}
+      if(ds.ranges&&typeof ds.ranges==='object'){st.ranges={};['smoke','water','prayer','coffee'].forEach(function(k){if(/^(7|14|m1|m2|m3|m6|m12)$/.test(ds.ranges[k]||''))st.ranges[k]=ds.ranges[k];});}
       if(typeof ds.glassMl==='number'&&ds.glassMl>=50&&ds.glassMl<=2000) st.glassMl=Math.round(ds.glassMl);
       if(typeof ds.waterGoal==='number'&&ds.waterGoal>=1&&ds.waterGoal<=40) st.waterGoal=Math.round(ds.waterGoal);
-      mem={version:1,smoke:smoke,water:water,prayer:prayer,weight:weight,settings:st};
+      mem={version:1,smoke:smoke,water:water,prayer:prayer,coffee:coffee,weight:weight,settings:st};
       save(); render(); toast('Sicherung wiederhergestellt');
     }catch(e){ $('imp-err').textContent='Die Datei ist keine gültige Sicherung von „Besser leben“.'; }
   };
   r.readAsText(f);
 });
-function confirmReplace(s,w,wa,p){ return window.confirm('Die Sicherung enthält '+s+' Zigaretten, '+(wa||0)+' Gläser Wasser, '+(p||0)+' Gebete und '+w+' Gewichtseinträge. Die aktuellen Daten auf diesem Gerät werden dadurch ersetzt. Fortfahren?'); }
+function confirmReplace(s,w,wa,p,c){ return window.confirm('Die Sicherung enthält '+s+' Zigaretten, '+(wa||0)+' Gläser Wasser, '+(p||0)+' Gebete, '+(c||0)+' Kaffees und '+w+' Gewichtseinträge. Die aktuellen Daten auf diesem Gerät werden dadurch ersetzt. Fortfahren?'); }
 
 
 /* Sonntags-Erinnerung (Web Push ohne Inhalt) */
@@ -750,16 +808,26 @@ function render(){
     $('water-btn-sub').textContent='Ein Glas = '+glassMl()+' ml';
     renderWaterChart(); renderList('water'); remRender('water');
   }
+  var cc=countsOf('coffee')[dayKey(now)]||0;
+  $('tile-coffee-val').textContent=String(cc);
+  $('tile-coffee-note').textContent=cc===1?'Kaffee heute':'Kaffees heute';
+  if(current==='coffee'){
+    $('c-today').textContent=String(cc); $('c-since').textContent=sinceOf('coffee'); var ca=avg7(countsOf('coffee'),'coffee'); $('c-avg').textContent=(typeof ca==='number')?nf1.format(ca):'–';
+    var mix={}; mem.coffee.forEach(function(x){if(dayKey(new Date(x.t))===dayKey(now))mix[x.kind]=(mix[x.kind]||0)+1;});
+    var parts=Object.keys(KIND).filter(function(v){return mix[v];}).map(function(v){return mix[v]+'× '+KIND[v];});
+    $('c-mix').textContent=parts.length?'Heute: '+parts.join(', ')+'.':'';
+    renderCoffeeChart(); renderList('coffee');
+  }
   if(current==='prayer'){ $('p-today').textContent=String(pc); $('p-since').textContent=sinceOf('prayer'); var pa=avg7(countsOf('prayer'),'prayer'); $('p-avg').textContent=(typeof pa==='number')?nf1.format(pa):'–'; renderPrayerChart(); renderList('prayer'); }
   if(current==='weight'){ remRender('weigh'); renderWeightStats(); renderWeightChart(); renderWeightList(); }
   if(current==='settings'){
     $('set-goal').value=mem.settings.goalKg!=null?nf1.format(mem.settings.goalKg):'';
     $('set-glass').value=mem.settings.glassMl!=null?String(mem.settings.glassMl):'';
     $('set-wgoal').value=mem.settings.waterGoal!=null?String(mem.settings.waterGoal):'';
-    $('storage-hint').textContent=persistent?'Gespeichert: '+mem.smoke.length+' Zigaretten, '+mem.water.length+' Gläser Wasser, '+mem.prayer.length+' Gebete, '+mem.weight.length+' Gewichtseinträge. Daten liegen nur in diesem Browser auf diesem Gerät.':'Achtung: Dieser Browser erlaubt hier kein dauerhaftes Speichern. Einträge gehen beim Schließen verloren.';
+    $('storage-hint').textContent=persistent?'Gespeichert: '+mem.smoke.length+' Zigaretten, '+mem.water.length+' Gläser Wasser, '+mem.prayer.length+' Gebete, '+mem.coffee.length+' Kaffees, '+mem.weight.length+' Gewichtseinträge. Daten liegen nur in diesem Browser auf diesem Gerät.':'Achtung: Dieser Browser erlaubt hier kein dauerhaftes Speichern. Einträge gehen beim Schließen verloren.';
   }
 }
-setInterval(function(){ if(current==='smoke'||current==='water'||current==='prayer'||current==='home') render(); },30000);
+setInterval(function(){ if(current==='smoke'||current==='water'||current==='prayer'||current==='coffee'||current==='home') render(); },30000);
 if(!persistent) toast('Achtung: Dauerhaftes Speichern ist hier nicht möglich.');
 render();
 if(/^#(weight|water)$/.test(location.hash)){var hv=location.hash.slice(1);history.replaceState(null,'',location.pathname);go(hv);}
