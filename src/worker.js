@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+import "../public/praytimes.js";
+const PT = globalThis.PrayTimes;
 
 // Besser leben – Erinnerungsdienst.
 // Speichert nur anonyme Push-Empfängeradressen (keine Einträge, keine Gesundheitsdaten)
@@ -22,13 +24,15 @@ export class Reminder extends DurableObject {
   }
   async publicKey() { return (await this.keys()).pub; }
   async subs() { return (await this.ctx.storage.get("subs")) || {}; }
-  norm(v) { return typeof v === "object" && v ? v : { t: v || Date.now(), weigh: true, water: false }; }
-  async add(endpoint, topics) {
+  norm(v) { return typeof v === "object" && v ? v : { t: v || Date.now(), weigh: true, water: false, prayer: false }; }
+  async add(endpoint, topics, loc) {
     const s = await this.subs();
     if (!s[endpoint] && Object.keys(s).length >= MAX_SUBS) throw new Error("voll");
     const cur = this.norm(s[endpoint]);
     if (!s[endpoint]) { cur.weigh = true; cur.water = false; }
-    if (topics && typeof topics === "object") { cur.weigh = topics.weigh === true; cur.water = topics.water === true; }
+    if (topics && typeof topics === "object") { cur.weigh = topics.weigh === true; cur.water = topics.water === true; cur.prayer = topics.prayer === true; }
+    if (loc && typeof loc.lat === "number" && typeof loc.lon === "number" && Math.abs(loc.lat) <= 66 && Math.abs(loc.lon) <= 180) cur.loc = { lat: loc.lat, lon: loc.lon, name: String(loc.name || "").slice(0, 60) };
+    if (!cur.prayer) delete cur.loc;
     cur.t = Date.now();
     s[endpoint] = cur;
     await this.ctx.storage.put("subs", s);
@@ -64,8 +68,40 @@ export class Reminder extends DurableObject {
     }
     return res;
   }
-  async testOne(endpoint, topic, sub) { await this.setLast(endpoint, topic + "-test"); return this.pushOne(endpoint, sub); }
+  async testOne(endpoint, topic, sub) {
+    if (topic === "prayer") {
+      const v = this.norm((await this.subs())[endpoint] || {}); const loc = v.loc || { lat: 52.2799, lon: 8.0472 };
+      const nx = nextPrayer(loc, Date.now());
+      await this.setLast(endpoint, "prayer-test|" + nx.name + "|" + nx.label + "|" + nx.hm);
+    } else await this.setLast(endpoint, topic + "-test");
+    return this.pushOne(endpoint, sub);
+  }
+  async prayerTick(minuteStart, sub) {
+    const all = await this.subs(); const res = {};
+    for (const e of Object.keys(all)) {
+      const v = this.norm(all[e]); if (!v.prayer || !v.loc) continue;
+      for (const p of prayersAround(v.loc, minuteStart)) {
+        const remind = p.at.getTime() - 15 * 60000;
+        if (remind >= minuteStart && remind < minuteStart + 60000) {
+          await this.setLast(e, "prayer|" + p.name + "|" + p.label + "|" + p.hm);
+          try { res[e.slice(0, 40)] = await this.pushOne(e, sub); } catch (x) { res[e.slice(0, 40)] = String(x); }
+        }
+      }
+    }
+    return res;
+  }
 }
+
+function berlinYMD(ms) {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms)).split("-");
+  return [+p[0], +p[1], +p[2]];
+}
+function prayersAround(loc, ms) {
+  const out = [];
+  for (const off of [0, 1]) { const [y, m, d] = berlinYMD(ms + off * 86400000); out.push(...PT.day(y, m, d, loc, "Europe/Berlin")); }
+  return out;
+}
+function nextPrayer(loc, ms) { return prayersAround(loc, ms).find((p) => p.at.getTime() > ms) || prayersAround(loc, ms)[0]; }
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const stub = (env) => env.REMINDER.get(env.REMINDER.idFromName("main"));
@@ -81,21 +117,25 @@ export default {
     let data; try { data = await req.json(); } catch { return json({ error: "json" }, 400); }
     const ep = data && data.endpoint;
     if (!okEndpoint(ep)) return json({ error: "endpoint" }, 400);
-    if (url.pathname === "/api/subscribe") { try { await s.add(ep, data.topics); } catch { return json({ error: "voll" }, 429); } return json({ ok: true }); }
+    if (url.pathname === "/api/subscribe") { try { await s.add(ep, data.topics, data.loc); } catch { return json({ error: "voll" }, 429); } return json({ ok: true }); }
     if (url.pathname === "/api/unsubscribe") { await s.remove(ep); return json({ ok: true }); }
     if (url.pathname === "/api/test") {
       if (!(await s.has(ep))) return json({ error: "unbekannt" }, 404);
-      const topic = data.topic === "water" ? "water" : "weigh";
+      const topic = ["water", "prayer"].includes(data.topic) ? data.topic : "weigh";
       return json({ status: await s.testOne(ep, topic, url.origin) });
     }
     if (url.pathname === "/api/msg") { return json({ type: await s.lastType(ep) }); }
     return json({ error: "not found" }, 404);
   },
   async scheduled(event, env, ctx) {
-    // Läuft stündlich; entscheidet nach deutscher Zeit (Sommer-/Winterzeit automatisch).
+    // Läuft minütlich (Gebetszeiten); Wiegen und Wasser nur zur vollen Stunde; entscheidet nach deutscher Zeit (Sommer-/Winterzeit automatisch).
     const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", hour12: false }).formatToParts(new Date(event.scheduledTime));
     const wd = parts.find((p) => p.type === "weekday").value, hr = +parts.find((p) => p.type === "hour").value;
     const sub = env.APP_URL || "https://besser-leben.d-smulski.workers.dev";
+    const minuteStart = Math.floor(event.scheduledTime / 60000) * 60000;
+    ctx.waitUntil(stub(env).prayerTick(minuteStart, sub));
+    const mi = new Date(event.scheduledTime).getUTCMinutes();
+    if (mi !== 0) return;
     if (wd === "Sun" && hr === 9) ctx.waitUntil(stub(env).pushTopic("weigh", sub));
     if (hr === 12 || hr === 16 || hr === 20) ctx.waitUntil(stub(env).pushTopic("water", sub));
   },

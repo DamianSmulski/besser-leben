@@ -1,5 +1,5 @@
-const CACHE='besser-leben-v10';
-const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
+const CACHE='besser-leben-v11';
+const FILES=['./','index.html','praytimes.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.pathname.startsWith('/api/'))return;e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return r;}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));});
@@ -17,6 +17,10 @@ async function handlePush(){
   let type=await pushType();
   const now=new Date();
   if(!type) type=(now.getDay()===0&&now.getHours()===9)?'weigh':'water';
+  if(/^prayer/.test(type)){
+    const p=type.split('|'), test=p[0]==='prayer-test';
+    return self.registration.showNotification('Besser leben · Gebet',{body:(test?'Test: ':'')+'In 15 Minuten: '+(p[1]||'Gebet')+' ('+(p[2]||'')+') um '+(p[3]||'')+' Uhr.',icon:'icon-192.png',badge:'icon-192.png',tag:'gebet',renotify:true,data:{url:'./#prayer'}});
+  }
   const test=/-test$/.test(type); type=type.replace(/-test$/,'');
   if(type==='weigh'){
     return self.registration.showNotification('Besser leben',{body:(test?'Test: ':'')+'Sonntag, 9 Uhr: Zeit, dich zu wiegen.',icon:'icon-192.png',badge:'icon-192.png',tag:'wiegen',renotify:true,data:{url:'./#weight'}});
