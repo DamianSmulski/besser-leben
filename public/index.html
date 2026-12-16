@@ -51,6 +51,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .big.prayer{border-color:#7F77DD;background:var(--purple-bg);color:var(--purple-d)}
 .remind.water{background:var(--teal-bg);color:var(--teal-d)}
 .remind.water button{background:var(--teal)}
+.t-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;width:100%}
+.t-icon{width:48px;height:48px;flex:none;margin:-4px -4px 0 0}
 .tile.weight{background:var(--blue-bg);color:var(--blue-d)}
 .tile.soon{background:transparent;border:1.5px dashed var(--line);color:var(--muted);justify-content:center;align-items:center;text-align:center;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
@@ -103,19 +105,40 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="remind water hidden" id="water-remind"><span id="water-remind-text"></span><button id="water-remind-btn">+1 Glas</button></div>
   <div class="tiles">
     <button class="tile smoke" data-go="smoke">
-      <span class="t-name">Rauchen</span>
+      <span class="t-head"><span class="t-name">Rauchen</span><svg class="t-icon" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M38 14c-3 3 3 5 0 8" stroke="currentColor" stroke-width="2.2" opacity=".55"/>
+ <path d="M43 12c-3 3 3 6 0 10" stroke="currentColor" stroke-width="2.2" opacity=".55"/>
+ <rect x="11" y="28" width="34" height="9" rx="2" fill="#fff" stroke="currentColor" stroke-width="2.2"/>
+ <rect x="45" y="28" width="9" height="9" rx="2" fill="#E8A86A" stroke="currentColor" stroke-width="2.2"/>
+ <path d="M11 30.5v4" stroke="#E24B4A" stroke-width="3"/>
+ <circle cx="32" cy="32.5" r="27" stroke="#E24B4A" stroke-width="5"/>
+ <path d="M13 13.5l38 38" stroke="#E24B4A" stroke-width="5"/></svg></span>
       <span><span class="t-val" id="tile-smoke-val">0</span><br><span class="t-note" id="tile-smoke-note">heute</span></span>
     </button>
     <button class="tile weight" data-go="weight">
-      <span class="t-name">Gewicht</span>
+      <span class="t-head"><span class="t-name">Gewicht</span><svg class="t-icon" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 10v44M22 56h20" stroke="currentColor" stroke-width="2.6"/>
+ <circle cx="32" cy="9" r="2.6" fill="currentColor"/>
+ <path d="M10 17h44" stroke="currentColor" stroke-width="2.6"/>
+ <path d="M10 17l-7 18M10 17l7 18M54 17l-7 18M54 17l7 18" stroke="currentColor" stroke-width="1.8"/>
+ <path d="M2 35h16a8 8 0 0 1-16 0zM46 35h16a8 8 0 0 1-16 0z" fill="#B5D4F4" stroke="currentColor" stroke-width="2.2"/></svg></span>
       <span><span class="t-val" id="tile-weight-val">–</span><br><span class="t-note" id="tile-weight-note">noch kein Eintrag</span></span>
     </button>
     <button class="tile water" data-go="water">
-      <span class="t-name">Wasser</span>
+      <span class="t-head"><span class="t-name">Wasser</span><svg class="t-icon" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M30 14h18l2 6v34a4 4 0 0 1-4 4H32a4 4 0 0 1-4-4V20z" fill="#fff" stroke="currentColor" stroke-width="2.2"/>
+ <path d="M28 26h22v28a4 4 0 0 1-4 4H32a4 4 0 0 1-4-4z" fill="#85B7EB" opacity=".75"/>
+ <path d="M50 24c6 0 8 3 8 8s-2 9-8 10" stroke="currentColor" stroke-width="2.2"/>
+ <path d="M30 14l-4-3" stroke="currentColor" stroke-width="2.2"/>
+ <text x="39" y="45" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="10" fill="#0C447C">2 L</text>
+ <path d="M6 34h16l-2 22a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2z" fill="#fff" stroke="currentColor" stroke-width="2.2"/>
+ <path d="M7.4 42h13.2l-1.4 14h-10.4z" fill="#85B7EB" opacity=".75"/></svg></span>
       <span><span class="t-val" id="tile-water-val">0</span><br><span class="t-note" id="tile-water-note">Gläser heute</span></span>
     </button>
     <button class="tile prayer" data-go="prayer">
-      <span class="t-name">Gebete</span>
+      <span class="t-head"><span class="t-name">Gebete</span><svg class="t-icon" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 6c-3 1-5 5-6 10l-4 16c-1 3-4 6-7 9l-3 3 8 10 7-6c4-3 5-7 5-11z" fill="#fff" stroke="currentColor" stroke-width="2.2"/>
+ <path d="M32 6c3 1 5 5 6 10l4 16c1 3 4 6 7 9l3 3-8 10-7-6c-4-3-5-7-5-11z" fill="#fff" stroke="currentColor" stroke-width="2.2"/>
+ <path d="M32 6v37" stroke="currentColor" stroke-width="2.2"/>
+ <path d="M26 24c2 2 4 3 6 3M38 24c-2 2-4 3-6 3" stroke="currentColor" stroke-width="1.6" opacity=".6"/>
+ <path d="M10 46l9 11M54 46l-9 11" stroke="#7F77DD" stroke-width="5"/>
+ <path d="M14 10l2 2M50 10l-2 2M8 22h3M56 22h-3" stroke="#7F77DD" stroke-width="2"/></svg></span>
       <span><span class="t-val" id="tile-prayer-val">0</span><br><span class="t-note" id="tile-prayer-note">heute</span></span>
     </button>
     <div class="tile soon">Weitere Kacheln folgen</div>
