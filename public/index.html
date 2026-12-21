@@ -79,6 +79,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tile.tea{background:var(--tea-bg);color:var(--tea-d)}
 .choice.tea{border-color:#639922;background:var(--tea-bg);color:var(--tea-d)}
 .tea-dot{width:30px;height:30px;flex:none}
+.t-timer{display:block;margin-top:6px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+#smokeDlg{text-align:center}
+#smokeDlg .big-time{font-size:30px;font-weight:700;color:#1D9E75;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+#smokeDlg p{margin:6px 0}
+#smokeDlg .q{font-size:18px;font-weight:600;margin-top:12px}
+.btn-good{background:var(--teal)!important}
+.link-btn{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:14px;margin-top:10px;padding:6px}
 .tile.weight{background:var(--blue-bg);color:var(--blue-d)}
 .tile.soon{background:transparent;border:1.5px dashed var(--line);color:var(--muted);justify-content:center;align-items:center;text-align:center;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
@@ -130,7 +137,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="remind hidden" id="weigh-remind"><span>Sonntag: Zeit, dich zu wiegen.</span><button data-go="weight">Jetzt eintragen</button></div>
   <div class="remind water hidden" id="water-remind"><span id="water-remind-text"></span><button id="water-remind-btn">+1 Glas</button></div>
   <div class="tiles">
-    <button class="tile smoke" data-go="smoke">
+    <button class="tile smoke" id="tile-smoke">
       <span class="t-head"><span class="t-name">Rauchen</span><svg class="t-icon" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M38 14c-3 3 3 5 0 8" stroke="currentColor" stroke-width="2.2" opacity=".55"/>
  <path d="M43 12c-3 3 3 6 0 10" stroke="currentColor" stroke-width="2.2" opacity=".55"/>
  <rect x="11" y="28" width="34" height="9" rx="2" fill="#fff" stroke="currentColor" stroke-width="2.2"/>
@@ -138,7 +145,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
  <path d="M11 30.5v4" stroke="#E24B4A" stroke-width="3"/>
  <circle cx="32" cy="32.5" r="27" stroke="#E24B4A" stroke-width="5"/>
  <path d="M13 13.5l38 38" stroke="#E24B4A" stroke-width="5"/></svg></span>
-      <span><span class="t-val" id="tile-smoke-val">0</span><br><span class="t-note" id="tile-smoke-note">heute</span></span>
+      <span><span class="t-val" id="tile-smoke-val">0</span><br><span class="t-note" id="tile-smoke-note">heute</span><span class="t-timer" id="tile-smoke-timer"></span></span>
     </button>
     <button class="tile weight" data-go="weight">
       <span class="t-head"><span class="t-name">Gewicht</span><svg class="t-icon" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 10v44M22 56h20" stroke="currentColor" stroke-width="2.6"/>
@@ -399,6 +406,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <div class="toast" id="toast"><span id="toast-text"></span><button id="toast-undo">Rückgängig</button></div>
 
+<dialog id="smokeDlg">
+  <div style="font-size:40px" aria-hidden="true">🚭</div>
+  <p id="sd-intro">Mensch, du hast schon so lange nicht mehr geraucht:</p>
+  <div class="big-time" id="sd-time"></div>
+  <p class="sub" id="sd-since"></p>
+  <p class="q">Willst du jetzt wirklich eine rauchen? Muss das sein?</p>
+  <button class="primary btn-good" id="sd-no">Nein, ich lass es</button>
+  <button class="secondary" id="sd-yes">Ja, ich rauche jetzt eine</button>
+  <button class="link-btn" id="sd-stats">Nur Statistik ansehen</button>
+</dialog>
+
 <dialog id="dlg">
   <h2 id="dlg-title" style="margin-top:0">Eintrag bearbeiten</h2>
   <div id="dlg-body"></div>
@@ -423,6 +441,7 @@ function load(){
   if(!Array.isArray(d.prayer)) d.prayer=[];
   if(!Array.isArray(d.coffee)) d.coffee=[];
   if(!Array.isArray(d.tea)) d.tea=[];
+  if(!Array.isArray(d.smokeSkip)) d.smokeSkip=[];
   if(!d.settings||typeof d.settings!=='object') d.settings={};
   return d;
 }
@@ -475,7 +494,35 @@ function logNow(k,extra){
   if(navigator.vibrate) try{navigator.vibrate(30);}catch(x){}
   toast('Erfasst um '+hm(new Date(e.t))+' Uhr',function(){mem[k]=mem[k].filter(function(s){return s.id!==e.id;});save();render();});
 }
-$('smoke-btn').addEventListener('click',function(){logNow('smoke');});
+/* Rauch-Timer und Rückfrage */
+function lastSmoke(){var s=sortedOf('smoke');return s.length?new Date(s[0].t):null;}
+function durLong(ms){var m=Math.floor(ms/60000),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
+  if(d) return d+(d===1?' Tag ':' Tage ')+h+' Std.'; if(h) return h+' Std. '+mi+' Min.'; return mi+(mi===1?' Minute':' Minuten');}
+function durClock(ms){var t=Math.floor(ms/1000),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),sec=t%60;
+  return (d?d+'T ':'')+h+':'+pad(m)+':'+pad(sec);}
+function tickSmoke(){
+  var l=lastSmoke(),el=$('tile-smoke-timer');
+  if(el) el.textContent=l?'rauchfrei seit '+durClock(Date.now()-l.getTime()):'';
+  if($('smokeDlg').open&&l) $('sd-time').textContent=durClock(Date.now()-l.getTime());
+}
+setInterval(tickSmoke,1000);
+function askSmoke(fromTile){
+  var l=lastSmoke(); if(!l){ if(fromTile) go('smoke'); else logNow('smoke'); return; }
+  var ms=Date.now()-l.getTime();
+  $('sd-intro').textContent=ms<30*60000?'Du hast gerade erst geraucht. Seit der letzten Zigarette sind vergangen:':'Mensch, du hast schon '+durLong(ms)+' nicht mehr geraucht!';
+  $('sd-since').textContent='Letzte Zigarette: '+(dayKey(l)===dayKey(new Date())?'heute':dfDay.format(l))+' um '+hm(l)+' Uhr';
+  $('sd-stats').classList.toggle('hidden',!fromTile);
+  tickSmoke(); $('smokeDlg').showModal();
+}
+$('sd-no').addEventListener('click',function(){
+  $('smokeDlg').close(); mem.smokeSkip=mem.smokeSkip||[]; mem.smokeSkip.push(new Date().toISOString()); save();
+  var n=mem.smokeSkip.filter(function(t){return dayKey(new Date(t))===dayKey(new Date());}).length;
+  toast('Stark! Heute schon '+n+'× widerstanden.'); render();
+});
+$('sd-yes').addEventListener('click',function(){$('smokeDlg').close(); if(current!=='smoke') go('smoke'); logNow('smoke');});
+$('sd-stats').addEventListener('click',function(){$('smokeDlg').close(); go('smoke');});
+$('tile-smoke').addEventListener('click',function(){askSmoke(true);});
+$('smoke-btn').addEventListener('click',function(){askSmoke(false);});
 $('water-btn').addEventListener('click',function(){logNow('water');});
 $('prayer-btn').addEventListener('click',function(){logNow('prayer');});
 document.querySelectorAll('#v-tea .choice').forEach(function(b){b.addEventListener('click',function(){logNow('tea',{kind:b.getAttribute('data-tea')});});});
@@ -787,7 +834,8 @@ $('imp-file').addEventListener('change',function(){
       if(ds.ranges&&typeof ds.ranges==='object'){st.ranges={};['smoke','water','prayer','coffee','tea'].forEach(function(k){if(/^(7|14|m1|m2|m3|m6|m12)$/.test(ds.ranges[k]||''))st.ranges[k]=ds.ranges[k];});}
       if(typeof ds.glassMl==='number'&&ds.glassMl>=50&&ds.glassMl<=2000) st.glassMl=Math.round(ds.glassMl);
       if(typeof ds.waterGoal==='number'&&ds.waterGoal>=1&&ds.waterGoal<=40) st.waterGoal=Math.round(ds.waterGoal);
-      mem={version:1,smoke:smoke,water:water,prayer:prayer,coffee:coffee,tea:tea,weight:weight,settings:st};
+      var smokeSkip=(Array.isArray(d.smokeSkip)?d.smokeSkip:[]).filter(function(t){return typeof t==='string'&&!isNaN(new Date(t));});
+      mem={version:1,smoke:smoke,water:water,prayer:prayer,coffee:coffee,tea:tea,smokeSkip:smokeSkip,weight:weight,settings:st};
       save(); render(); toast('Sicherung wiederhergestellt');
     }catch(e){ $('imp-err').textContent='Die Datei ist keine gültige Sicherung von „Besser leben“.'; }
   };
@@ -895,7 +943,9 @@ function render(){
   var now=new Date(); $('today-label').textContent=dfLong.format(now);
   var c=countsByDay(); var today=c[dayKey(now)]||0;
   $('tile-smoke-val').textContent=String(today);
-  $('tile-smoke-note').textContent=today===1?'Zigarette heute':'Zigaretten heute';
+  var skips=(mem.smokeSkip||[]).filter(function(t){return dayKey(new Date(t))===dayKey(now);}).length;
+  $('tile-smoke-note').textContent=(today===1?'Zigarette heute':'Zigaretten heute')+(skips?' · '+skips+'× widerstanden':'');
+  tickSmoke();
   var wc=countsOf('water')[dayKey(now)]||0, wml=mlByDay()[dayKey(now)]||0, goalG=waterGoal();
   $('tile-water-val').textContent=String(wc);
   $('tile-water-val').textContent=wc+' / '+goalG;
